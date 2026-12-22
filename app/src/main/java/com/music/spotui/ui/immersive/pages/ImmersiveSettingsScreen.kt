@@ -427,6 +427,41 @@ private fun PlaybackPage(navController: NavController, open: (SettingsPage) -> U
                 )
             }
         }
+        immersiveGroup("audio_search") {
+            row {
+                val searchCtx = androidx.compose.ui.platform.LocalContext.current
+                var searchShow by remember { mutableStateOf(false) }
+                val searchSeconds = com.music.spotui.data.preferences.AudioSearchPref.seconds
+                ImmersiveGroupRow(
+                    stringResource(R.string.audio_search_title),
+                    value = stringResource(R.string.audio_search_value, searchSeconds),
+                    chevron = true,
+                    onClick = { searchShow = true },
+                )
+                if (searchShow) ImmersiveAlertDialog(
+                    onDismissRequest = { searchShow = false },
+                    title = { Text(stringResource(R.string.audio_search_title), style = Immersive.Headline) },
+                    text = {
+                        androidx.compose.foundation.layout.Column {
+                            Text(stringResource(R.string.audio_search_value, searchSeconds), style = Immersive.Subhead, color = Immersive.Accent)
+                            androidx.compose.material3.Slider(
+                                value = searchSeconds.toFloat(),
+                                onValueChange = { com.music.spotui.data.preferences.AudioSearchPref.set(searchCtx, it.toInt()) },
+                                valueRange = 5f..15f,
+                                steps = 9,
+                                colors = androidx.compose.material3.SliderDefaults.colors(
+                                    thumbColor = Immersive.Accent, activeTrackColor = Immersive.Accent,
+                                ),
+                            )
+                            Text(stringResource(R.string.audio_search_detail), style = Immersive.Caption, color = Immersive.TextSecondary)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { searchShow = false }) { Text(stringResource(R.string.done), color = Immersive.Accent) }
+                    },
+                )
+            }
+        }
         if (ext != null && extHeader != null) extensionSectionGroup(ext, extHeader)
         immersiveGroup("quality", footerRes = R.string.quality_streaming_detail) {
             row { ImmersiveGroupRow(stringResource(R.string.quality_streaming_wifi_title), value = stringResource(label(wifi)), chevron = true, onClick = { open(SettingsPage.StreamingWifi) }) }

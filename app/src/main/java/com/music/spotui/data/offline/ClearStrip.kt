@@ -1,5 +1,6 @@
 package com.music.spotui.data.offline
 
+import androidx.media3.common.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -186,6 +187,8 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
     private fun readInt(b: ByteArray, at: Int): Int =
         ((b[at].toInt() and 0xff) shl 24) or ((b[at + 1].toInt() and 0xff) shl 16) or
             ((b[at + 2].toInt() and 0xff) shl 8) or (b[at + 3].toInt() and 0xff)
+
+    override fun getUri(): Uri? = upstream.uri
 
     override fun close() {
         if (opened) { transferEnded(); opened = false }

@@ -2010,7 +2010,7 @@ object SongPlayer {
                             position
                         }
                     },
-                    isCurrent = ::current,
+                    isCurrent = { current() },
                     startLocal = { answer, position ->
                         val confirmed = api.player.state.value
                         if (!sameItem(matched, confirmed) || confirmed?.isPaused != true) return@spotifyFirstRoute

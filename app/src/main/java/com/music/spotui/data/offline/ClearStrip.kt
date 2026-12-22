@@ -196,13 +196,13 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
         ready = null
     }
 
+    /** The media source factory of [upstream], stripping the DRM marking of extension streams. */
+    class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
+        override fun createDataSource(): DataSource = ClearStrip(upstream.createDataSource())
+    }
+
     companion object {
         private const val MAX_REWRITE = 8L * 1024 * 1024
         private val REWRITE = setOf("moov", "moof")
-
-        /** The media source factory of [upstream], stripping the DRM marking of extension streams. */
-        class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
-            override fun createDataSource(): DataSource = ClearStrip(upstream.createDataSource())
-        }
     }
 }

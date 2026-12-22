@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_search_title">Tempo di ricerca sorgente</string>
+    <string name="audio_search_detail">Per quanto tempo una canzone aspetta una sorgente dell\'estensione prima che la riproduca Spotify. Da 5 a 15 secondi.</string>
+    <string name="audio_search_value">%1$d s</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_search_title">Source search time</string>
+    <string name="audio_search_detail">How long a song waits for an extension source before Spotify plays it. From 5 to 15 seconds.</string>
+    <string name="audio_search_value">%1$d s</string>
+</resources>

@@ -1,6 +1,6 @@
 package com.music.spotui.data.offline
 
-import androidx.media3.common.Uri
+import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource

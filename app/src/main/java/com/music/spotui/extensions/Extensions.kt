@@ -224,8 +224,9 @@ object Extensions {
             .getOrElse { AppLog.d("ext $id: package refused: ${it.message}"); return }
         val installed = _registry.value.find(id)
         if (installed != null && installed.versionCode >= p.manifest.versionCode) return
+        val action = if (installed == null) "installed" else "updated from " + installed.version
         runCatching { install(zip, p, Grants.keys(p.manifest), "bundled") }
-            .onSuccess { AppLog.d("ext $id: bundled ${p.manifest.version} ${if (installed == null) "installed" else "updated from ${installed.version}")}") }
+            .onSuccess { AppLog.d("ext $id: bundled " + p.manifest.version + ", " + action) }
             .onFailure { AppLog.d("ext $id: bundled install failed: $it") }
     }
 

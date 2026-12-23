@@ -206,7 +206,12 @@ object LocalPlayer {
         )
         val enabledMode = androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
         val currentMode = p.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode
-        val on = LocalOffload.enabledForTrack(allowed, currentMode == enabledMode, p.playWhenReady, trackBoundary)
+        // An extension's stream stays PCM: the freeze seen on these (state ready, isPlaying true,
+        // position stuck while the loader keeps filling the buffer at full network speed — no error
+        // anywhere) is the offload track's clock stopping mid-song; PCM decodes on a track we
+        // control, and a local file keeps the DSP's battery saving.
+        val streamed = p.currentMediaItem?.localConfiguration?.uri?.scheme == com.music.spotui.extensions.ExtensionAudio.SCHEME
+        val on = !streamed && LocalOffload.enabledForTrack(allowed, currentMode == enabledMode, p.playWhenReady, trackBoundary)
         val mode = if (on) enabledMode
             else androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
         if (currentMode == mode) return

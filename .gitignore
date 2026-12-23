@@ -19,12 +19,14 @@ app/build
 # Firebase
 app/google-services.json
 
-# Keystore files
+# Keystore files (the repo's release key lives in keystore/ so CI signs every build the same)
 *.jks
 *.keystore
 *.p12
 *.pem
-keystore/
+keystore/*
+!keystore/keystore.properties
+!keystore/revera.jks
 
 # OS files
 Thumbs.db

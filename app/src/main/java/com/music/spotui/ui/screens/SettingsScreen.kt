@@ -227,6 +227,12 @@ fun SettingsScreen(navController: NavController) {
                 onChecked = { com.music.spotui.data.preferences.ExtensionStartupPref.set(ctx, it) },
             )
             AudioSearchOptionRow()
+            OptionRow(
+                label = stringResource(R.string.spotify_first_title),
+                detail = stringResource(R.string.spotify_first_detail),
+                checked = com.music.spotui.data.preferences.SpotifyFirstPref.on,
+                onChecked = { com.music.spotui.data.preferences.SpotifyFirstPref.set(ctx, it) },
+            )
             // An extension above Spotify: its settings, and Spotify's quality (kept, still used for what Spotify plays) leaves.
             val ext = remember(registry, session) { com.music.spotui.extensions.Extensions.sectionPlacement(app.myspoti.extensions.SettingSection.PLAYBACK) }
             ext?.let { ExtensionSectionSettings(it) }

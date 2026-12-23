@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_first_title">Passaggio automatico al lossless</string>
+    <string name="spotify_first_detail">Riproduce subito da Spotify e passa al flusso lossless non appena una sorgente è disponibile</string>
+</resources>

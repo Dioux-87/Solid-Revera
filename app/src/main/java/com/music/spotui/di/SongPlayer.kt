@@ -1893,7 +1893,8 @@ object SongPlayer {
         trackId: String, song: SongsModel?, songs: List<SongsModel>?, context: String, contextUri: String,
         spotifySkip: Boolean, continueCurrent: Boolean = false, start: () -> Unit,
     ): Boolean {
-        if (com.music.spotui.data.preferences.ExtensionStartupPref.waitForExtensions ||
+        if (!com.music.spotui.data.preferences.SpotifyFirstPref.on ||
+            com.music.spotui.data.preferences.ExtensionStartupPref.waitForExtensions ||
             trackId.isBlank() || !MyspotiRuntime.isStarted || !spotifyPlaysHere() || !Extensions.hasAudioSource() || !OfflineStore.isOnline(Graph.app) ||
             MyspotiRuntime.host.licenseLimited() || MyspotiRuntime.spotify.player.licencesHeld ||
             (!continueCurrent && (OfflineStore.isDownloaded(trackId) || ExtensionAudio.hasFreshAnswer(trackId)))) return false

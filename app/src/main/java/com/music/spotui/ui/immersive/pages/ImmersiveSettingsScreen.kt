@@ -461,6 +461,15 @@ private fun PlaybackPage(navController: NavController, open: (SettingsPage) -> U
                     },
                 )
             }
+            row {
+                val switchCtx = androidx.compose.ui.platform.LocalContext.current
+                ImmersiveSwitchRow(
+                    stringResource(R.string.spotify_first_title),
+                    checked = com.music.spotui.data.preferences.SpotifyFirstPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SpotifyFirstPref.set(switchCtx, it) },
+                    detail = stringResource(R.string.spotify_first_detail),
+                )
+            }
         }
         if (ext != null && extHeader != null) extensionSectionGroup(ext, extHeader)
         immersiveGroup("quality", footerRes = R.string.quality_streaming_detail) {

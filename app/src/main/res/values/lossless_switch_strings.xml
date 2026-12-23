@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_first_title">Automatic lossless switch</string>
+    <string name="spotify_first_detail">Plays from Spotify at once and hands over to the lossless stream as soon as a source is found</string>
+</resources>

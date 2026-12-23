@@ -1461,7 +1461,8 @@ private fun LogViewerRow() {
         text = {
             val lines = remember { app.myspoti.host.android.AppLog.snapshot().takeLast(300) }
             androidx.compose.foundation.lazy.LazyColumn {
-                androidx.compose.foundation.lazy.items(lines) { line ->
+                items(lines.size) { idx ->
+                    val line = lines[idx]
                     Text(
                         line, color = AppMuted, fontSize = 10.sp,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

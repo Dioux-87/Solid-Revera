@@ -1473,7 +1473,8 @@ private fun AppPage(navController: NavController, back: () -> Unit) {
                     text = {
                         val logLines = remember { app.myspoti.host.android.AppLog.snapshot().takeLast(300) }
                         androidx.compose.foundation.lazy.LazyColumn {
-                            androidx.compose.foundation.lazy.items(logLines) { line ->
+                            items(logLines.size) { idx ->
+                                val line = logLines[idx]
                                 Text(
                                     line, style = Immersive.Caption, color = Immersive.TextSecondary,
                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

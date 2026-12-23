@@ -23,6 +23,7 @@ import javax.crypto.spec.SecretKeySpec
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class CencCryptTest {
     private val key = ByteArray(16) { (it + 1).toByte() }
     private val keyHex = (0 until 16).joinToString("") { String.format("%02x", key[it].toInt() and 0xFF) }

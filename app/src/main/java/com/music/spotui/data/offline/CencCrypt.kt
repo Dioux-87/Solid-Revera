@@ -2,6 +2,7 @@ package com.music.spotui.data.offline
 
 import android.util.Log
 import android.net.Uri
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -126,7 +127,7 @@ internal object CencCrypt {
                 var a = abs
                 while (i < len) {
                     if (a < sampleBase) { // the payload before the first sample: clear already
-                        val j = minOf(len - i, sampleBase - a).toInt()
+                        val j = minOf((len - i).toLong(), sampleBase - a).toInt()
                         i += j; a += j; continue
                     }
                     if (a >= end) break
@@ -176,6 +177,7 @@ internal object CencCrypt {
      * the `sidx` says where they are); anything unexpected turns the walk off for the rest of the
      * open and serves the bytes as they are.
      */
+    @OptIn(UnstableApi::class)
     internal class CencSource(private val inner: DataSource, private val key: ByteArray, ranges: List<String>) : BaseDataSource(false) {
         private companion object {
             const val HDR = 0
@@ -255,7 +257,7 @@ internal object CencCrypt {
 
         /** The whole box of type [want] starting at [at], read on its own; null when it is not one. */
         private fun readBoxAt(from: DataSpec, at: Long, want: String): ByteArray? = try {
-            val spec = from.buildUpon().setPosition(at).setLength(androidx.media3.C.LENGTH_UNSET.toLong()).build()
+            val spec = from.buildUpon().setPosition(at).setLength(androidx.media3.common.C.LENGTH_UNSET.toLong()).build()
             inner.open(spec)
             try {
                 val head = ByteArray(8)

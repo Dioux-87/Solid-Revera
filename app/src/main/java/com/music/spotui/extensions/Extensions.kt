@@ -203,6 +203,7 @@ object Extensions {
             refreshProvided()
             probeAll()
             ExtensionUpdates.daily()
+            seedBundled()
         }
         watchTracks()
         watchPlayback()
@@ -211,6 +212,17 @@ object Extensions {
         // Look-only extensions (ui.style): their colours, hidden parts and order, applied by the app.
         ExtensionLook.watch()
         watchProvided()
+    }
+
+    /** The downloader that ships inside the APK: installed once, on a phone that does not have it. */
+    private suspend fun seedBundled() {
+        val id = "dev.cyandl.downloader"
+        if (_registry.value.find(id) != null) return
+        val zip = runCatching { ctx.assets.open("extensions/$id-1.0.0.zip").use { it.readBytes() } }.getOrNull() ?: return
+        val p = runCatching { ExtensionPackage.read(zip) }.getOrNull() ?: return
+        runCatching { install(zip, p, Grants.keys(p.manifest), "bundled") }
+            .onSuccess { AppLog.d("ext $id: bundled, ${p.manifest.version} installed") }
+            .onFailure { AppLog.d("ext $id: bundled install failed: $it") }
     }
 
     /**

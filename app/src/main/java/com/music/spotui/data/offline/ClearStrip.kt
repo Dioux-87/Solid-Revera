@@ -5,7 +5,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import java.io.IOException
 
 /**
  * An extension's streamed fMP4 (cyan-dl) is marked protected — `enca` sample entry, Widevine
@@ -56,7 +55,10 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
             if (n > 0) bodyLeft -= n
             return n
         }
-        // At a box boundary: the header, then either rewrite the box or pass its body through.
+        // At a box boundary: the header is read and ALWAYS handed back out with its body — the
+        // extractor must see every byte in its original place; only fourccs inside moov/moof
+        // change. A header that is not a box (raw ADTS, a lying server) ends the walk and the
+        // rest of the stream goes out untouched instead of killing playback.
         val head = header() ?: return -1
         var size = readInt(head, 0)
         val type = String(head, 4, 4, Charsets.US_ASCII)
@@ -67,26 +69,29 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
             if (type in REWRITE && bodyOf in 1..MAX_REWRITE) {
                 val body = ByteArray(bodyOf.toInt())
                 if (!fill(body)) return -1
-                serve(strip(type, body))
+                serve(head + ext + strip(type, body))
                 return read(buffer, offset, length)
             }
+            serve(head + ext)
             bodyLeft = bodyOf
-            return direct(buffer, offset, length)
+            return read(buffer, offset, length)
         }
-        if (size == 0) { toEof = true; return direct(buffer, offset, length) }
-        if (size < 8) throw IOException("clear-strip: bad box size ($type $size)")
+        if (size == 0) { serve(head); toEof = true; return read(buffer, offset, length) }
+        if (size < 8) { serve(head); toEof = true; return read(buffer, offset, length) }
         val bodyOf = size - 8L
         if (type in REWRITE && bodyOf in 1..MAX_REWRITE) {
             val body = ByteArray(bodyOf.toInt())
             if (!fill(body)) return -1
-            serve(strip(type, body))
+            serve(head + strip(type, body))
             return read(buffer, offset, length)
         }
+        serve(head)
         bodyLeft = bodyOf
-        return direct(buffer, offset, length)
+        return read(buffer, offset, length)
     }
 
-    /** Reads exactly [b] from upstream; false at the end of the input. */
+    /** Reads exactly [b] from upstream; false at the end of the input. Not counted here: these
+     *  bytes reach the caller through [serve] and are counted when served. */
     private fun fill(b: ByteArray): Boolean {
         var at = 0
         while (at < b.size) {
@@ -94,7 +99,6 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
             if (n < 0) return false
             at += n
         }
-        bytesTransferred(b.size)
         return true
     }
 

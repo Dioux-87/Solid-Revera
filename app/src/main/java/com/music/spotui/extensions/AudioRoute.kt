@@ -76,18 +76,24 @@ object AudioRoute {
 
     /**
      * Opens the stream an extension gave: [ask] answers it (`again`: the cached answer is dropped
-     * and the extension asked once more), [open] reads it. A server that refuses the address
-     * (HTTP 401, 403, 404 or 410, read by [status] from the error: expired or gone) gets one more answer, then the song fails
-     * cleanly with a [NoAudioException] (never retried by the player: each try would ask the
-     * extensions again); any other error is thrown as it is.
+     * and the extension asked once more), [open] reads it. Any failure of the open — a refused
+     * address (HTTP 401, 403, 404 or 410, read by [status] from the error: expired or gone) or a
+     * connection the network cut — gets one more answer, asked with `again` so it is a fresh
+     * address and not the one that just failed; a repeated refusal fails the song cleanly with a
+     * [NoAudioException] (never retried by the player: each try would ask the extensions again);
+     * any other error is thrown as it is.
      */
     fun <T> openStream(ask: (again: Boolean) -> AudioStream?, open: (AudioStream) -> T, status: (Throwable) -> Int?): T {
         val first = ask(false) ?: throw NoAudioException("no extension has the audio of this song")
         return try {
             open(first)
         } catch (e: IOException) {
-            val code = refusal(e, status) ?: throw e
-            val again = ask(true) ?: throw NoAudioException("the extension's address was refused (HTTP $code), and it gave no other", e)
+            // The answer itself (no source, Wi-Fi only): not an address problem, no second ask.
+            if (e is NoAudioException) throw e
+            val code = refusal(e, status)
+            val again = ask(true) ?: throw NoAudioException(
+                if (code != null) "the extension's address was refused (HTTP $code), and it gave no other"
+                else "the extension gave no other address for this song", e)
             try {
                 open(again)
             } catch (e2: IOException) {

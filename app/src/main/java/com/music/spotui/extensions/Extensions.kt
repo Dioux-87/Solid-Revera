@@ -215,16 +215,17 @@ object Extensions {
         watchProvided()
     }
 
-    /** The downloader that ships inside the APK: installed once, on a phone that does not have it. */
+    /** The downloader that ships inside the APK: installed once, updated when a newer one ships. */
     private suspend fun seedBundled() {
         val id = "dev.cyandl.downloader"
-        if (_registry.value.find(id) != null) return
-        val zip = runCatching { ctx.assets.open("extensions/$id-1.0.0.zip").use { it.readBytes() } }
+        val zip = runCatching { ctx.assets.open("extensions/$id-1.0.1.zip").use { it.readBytes() } }
             .getOrElse { AppLog.d("ext $id: no bundled asset: ${it.message}"); return }
         val p = runCatching { ExtensionPackage.read(zip) }
             .getOrElse { AppLog.d("ext $id: package refused: ${it.message}"); return }
+        val installed = _registry.value.find(id)
+        if (installed != null && installed.versionCode >= p.manifest.versionCode) return
         runCatching { install(zip, p, Grants.keys(p.manifest), "bundled") }
-            .onSuccess { AppLog.d("ext $id: bundled, ${p.manifest.version} installed") }
+            .onSuccess { AppLog.d("ext $id: bundled ${p.manifest.version} ${if (installed == null) "installed" else "updated from ${installed.version}")}") }
             .onFailure { AppLog.d("ext $id: bundled install failed: $it") }
     }
 

@@ -129,6 +129,10 @@ internal class MediaDataSource : BaseDataSource(true), HttpDataSource {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 15_000
+        // A connection the network kills silently (VPN, hotspot, carrier) stops delivering with no
+        // error at all: this read timeout is the only thing that notices, and the player's retry
+        // re-opens at once — the address itself is fine (a seek during the stall plays, so the
+        // reconnect does too). Fifteen seconds of a frozen player read as broken; five is a hiccup.
+        const val TIMEOUT_MS = 5_000
     }
 }

@@ -32,6 +32,7 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
     override fun open(dataSpec: DataSpec): Long {
         // Only an extension's stream (ext://) carries the false marking; anything else passes.
         walking = dataSpec.position == 0L && dataSpec.uri.scheme == com.music.spotui.extensions.ExtensionAudio.SCHEME
+        app.myspoti.host.android.AppLog.d("clearstrip: open pos=${dataSpec.position} walk=$walking")
         ready = null; readyAt = 0; bodyLeft = 0; toEof = false
         val left = upstream.open(dataSpec)
         opened = true
@@ -135,8 +136,9 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // A shape this walker does not know: the box goes out as it came.
+            app.myspoti.host.android.AppLog.d("clearstrip: keep $top as-is (${e.javaClass.simpleName})")
         }
         return b
     }

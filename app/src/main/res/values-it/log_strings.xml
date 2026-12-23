@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_log_title">Log</string>
+    <string name="app_log_detail">Le ultime righe registrate dall\'app (diagnostica)</string>
+</resources>

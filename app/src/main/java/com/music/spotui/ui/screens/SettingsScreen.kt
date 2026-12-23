@@ -616,6 +616,7 @@ fun SettingsScreen(navController: NavController) {
             if (tab == 5) {
             Section(R.string.settings_section_app)
             AboutRow()
+            LogViewerRow()
             // A18: the launch check can be turned off; the manual check below keeps working.
             OptionRow(
                 label = stringResource(R.string.settings_auto_update_title),
@@ -1432,6 +1433,55 @@ internal fun OptionRow(label: String, detail: String, checked: Boolean,
         }
         androidx.compose.material3.Switch(checked = checked, enabled = enabled, onCheckedChange = null)
     }
+}
+
+/**
+ * The last lines the app itself recorded ([app.myspoti.host.android.AppLog] keeps them in
+ * memory — no logcat permission needed): the whole playback story of the current session.
+ */
+@Composable
+private fun LogViewerRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { show = true }
+            .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.app_log_title), color = AppText, fontSize = 16.sp)
+            Text(stringResource(R.string.app_log_detail), color = AppMuted, fontSize = 12.sp)
+        }
+        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AppMuted)
+    }
+    if (show) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { show = false },
+        containerColor = tone(0xFF282828),
+        title = { Text(stringResource(R.string.app_log_title), color = AppText) },
+        text = {
+            val lines = remember { app.myspoti.host.android.AppLog.snapshot().takeLast(300) }
+            androidx.compose.foundation.lazy.LazyColumn {
+                androidx.compose.foundation.lazy.items(lines) { line ->
+                    Text(
+                        line, color = AppMuted, fontSize = 10.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val clip = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clip.setPrimaryClip(
+                    android.content.ClipData.newPlainText(
+                        "Revera log",
+                        app.myspoti.host.android.AppLog.snapshot().joinToString("\n"),
+                    )
+                )
+                show = false
+            }) { Text(stringResource(R.string.app_log_copy), color = com.music.spotui.ui.theme.AppAccent) }
+        },
+    )
 }
 
 /**

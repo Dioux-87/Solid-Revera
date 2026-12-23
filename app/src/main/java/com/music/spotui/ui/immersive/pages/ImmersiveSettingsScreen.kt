@@ -1457,6 +1457,45 @@ private fun AppPage(navController: NavController, back: () -> Unit) {
                 )
             }
         }
+        immersiveGroup("app_log") {
+            row {
+                val logCtx = androidx.compose.ui.platform.LocalContext.current
+                var logShow by remember { mutableStateOf(false) }
+                ImmersiveGroupRow(
+                    stringResource(R.string.app_log_title),
+                    detail = stringResource(R.string.app_log_detail),
+                    chevron = true,
+                    onClick = { logShow = true },
+                )
+                if (logShow) ImmersiveAlertDialog(
+                    onDismissRequest = { logShow = false },
+                    title = { Text(stringResource(R.string.app_log_title), style = Immersive.Headline) },
+                    text = {
+                        val logLines = remember { app.myspoti.host.android.AppLog.snapshot().takeLast(300) }
+                        androidx.compose.foundation.lazy.LazyColumn {
+                            androidx.compose.foundation.lazy.items(logLines) { line ->
+                                Text(
+                                    line, style = Immersive.Caption, color = Immersive.TextSecondary,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val clip = logCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clip.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "Revera log",
+                                    app.myspoti.host.android.AppLog.snapshot().joinToString("\n"),
+                                )
+                            )
+                            logShow = false
+                        }) { Text(stringResource(R.string.app_log_copy), color = Immersive.Accent) }
+                    },
+                )
+            }
+        }
         immersiveGroup("repair") {
             // The hidden Web Player stuck or crashed: rebuild it without leaving the app.
             row {

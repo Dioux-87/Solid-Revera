@@ -181,6 +181,8 @@ object Extensions {
         // A protected surface just went: what extensions draw is asked again.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { guard.state.collect { if (it.isEmpty()) blocksTick.value++ } }
         scope.launch {
+            // The downloader shipped inside the APK installs first: nothing below can skip it.
+            seedBundled()
             // Nothing is ever installed without the prompt: a folder the old debug inbox left is dropped.
             File(dir, "inbox").takeIf { it.exists() }?.deleteRecursively()
             ExtensionUpdates.readCachedBlocks()
@@ -203,7 +205,6 @@ object Extensions {
             refreshProvided()
             probeAll()
             ExtensionUpdates.daily()
-            seedBundled()
         }
         watchTracks()
         watchPlayback()
@@ -218,8 +219,10 @@ object Extensions {
     private suspend fun seedBundled() {
         val id = "dev.cyandl.downloader"
         if (_registry.value.find(id) != null) return
-        val zip = runCatching { ctx.assets.open("extensions/$id-1.0.0.zip").use { it.readBytes() } }.getOrNull() ?: return
-        val p = runCatching { ExtensionPackage.read(zip) }.getOrNull() ?: return
+        val zip = runCatching { ctx.assets.open("extensions/$id-1.0.0.zip").use { it.readBytes() } }
+            .getOrElse { AppLog.d("ext $id: no bundled asset: ${it.message}"); return }
+        val p = runCatching { ExtensionPackage.read(zip) }
+            .getOrElse { AppLog.d("ext $id: package refused: ${it.message}"); return }
         runCatching { install(zip, p, Grants.keys(p.manifest), "bundled") }
             .onSuccess { AppLog.d("ext $id: bundled, ${p.manifest.version} installed") }
             .onFailure { AppLog.d("ext $id: bundled install failed: $it") }

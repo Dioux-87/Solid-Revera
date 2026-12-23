@@ -520,7 +520,7 @@ object OfflineDownloader {
         val ok = try {
             when {
                 file.format == "dash-flac" -> runInterruptible(Dispatchers.IO) {
-                    DashFlacRemux.download("data:application/dash+xml;base64,${file.manifest}", out, file.headers)
+                    DashFlacRemux.download("data:application/dash+xml;base64,${file.manifest}", out, file.headers, file.trackKey)
                 }
                 else -> fetchWithProgress(r.trackId, file.url!!, out, file.headers)
             } && out.length() >= 10_000 && runInterruptible(Dispatchers.IO) {

@@ -16,7 +16,7 @@ internal object AnalysisIdentity {
 
     fun encoding(s: AudioStream): String = digest(fields(
         "encoding-v2", stream("", s.providerId, s.durationMs, s.codec, s.source, s.url, s.manifest),
-        s.bitDepth, s.sampleRate, s.mimeType, s.transform, s.recordingId,
+        s.bitDepth, s.sampleRate, s.mimeType, s.transform, s.recordingId, s.trackKey,
         s.headers.toSortedMap().entries.joinToString("") { fields(it.key, it.value) },
     ))
 

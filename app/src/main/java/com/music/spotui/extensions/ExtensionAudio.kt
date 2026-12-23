@@ -165,6 +165,8 @@ object ExtensionAudio {
                 s.sampleRate?.let { put("rate", kotlinx.serialization.json.JsonPrimitive(it)) }
                 s.codec?.let { put("codec", kotlinx.serialization.json.JsonPrimitive(it)) }
                 s.source?.let { put("source", kotlinx.serialization.json.JsonPrimitive(it)) }
+                s.trackKey?.let { put("trackKey", kotlinx.serialization.json.JsonPrimitive(it)) }
+                if (s.mediaRanges.isNotEmpty()) put("mediaRanges", kotlinx.serialization.json.JsonArray(s.mediaRanges.map { kotlinx.serialization.json.JsonPrimitive(it) }))
                 s.recordingId?.let { put("recordingId", kotlinx.serialization.json.JsonPrimitive(it)) }
             }.toString()
             runCatching {
@@ -190,7 +192,11 @@ object ExtensionAudio {
                     fun num(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
                     val headers = (o["headers"] as? kotlinx.serialization.json.JsonObject)?.mapValues { (it.value as kotlinx.serialization.json.JsonPrimitive).content }.orEmpty()
                     val s = AudioStream(str("url").orEmpty(), headers, str("mime"), num("duration"), str("provider"), str("manifest"),
-                        num("expires"), num("bits")?.toInt(), num("rate")?.toInt(), str("codec"), str("source"), recordingId = str("recordingId"))
+                        num("expires"), num("bits")?.toInt(), num("rate")?.toInt(), str("codec"), str("source"), recordingId = str("recordingId"),
+                        trackKey = str("trackKey")?.takeIf { app.myspoti.extensions.AudioStream.TRACK_KEY.matches(it) },
+                        mediaRanges = (o["mediaRanges"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull {
+                            (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { r -> app.myspoti.extensions.AudioStream.MEDIA_RANGE.matches(r) }
+                        }?.take(128).orEmpty())
                     val k = Known(s, num("at") ?: 0L)
                     if (k.fresh && known[id] == null && (s.providerId != BuiltinAudioSources.YTM || com.music.spotui.data.preferences.YtmAudioSourcePref.on)) known[id] = k
                 }

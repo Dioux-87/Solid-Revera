@@ -128,6 +128,18 @@ data class AudioStream(
     val recordingId: String? = null,
     /** App-owned web transport. Never accepted from extension JSON; no media URL or bytes to cache. */
     val webVideoId: String? = null,
+    /**
+     * The key of samples the provider encrypted in the file it streams (CENC `cenc`, 32 hex chars,
+     * with each fragment's IVs in its `senc`): the app reads those samples clear, so a file that
+     * starts free and continues encrypted plays whole. Never a secret of the app's own.
+     */
+    val trackKey: String? = null,
+    /**
+     * The provider's own fragment boundaries ("start-end" byte offsets), when it gives them: a read
+     * that lands inside a fragment (the cache stopped mid-file) goes back to its moof for the
+     * sample layout, then carries on from where the reader asked.
+     */
+    val mediaRanges: List<String> = emptyList(),
 ) {
     /** How long the app keeps this answer: [expiresInMs], at most [maxMs]. */
     fun keepMs(maxMs: Long): Long = expiresInMs?.coerceIn(0, maxMs) ?: maxMs
@@ -145,6 +157,12 @@ data class AudioStream(
     companion object {
         private const val MAX_MANIFEST = 1024 * 1024
         private const val MAX_SOURCE = 80
+
+        /** An answer's `trackKey`: the 32 hex chars of a 128-bit key, or nothing. */
+        val TRACK_KEY = Regex("[0-9a-fA-F]{32}")
+
+        /** One of an answer's `mediaRanges`: a fragment's "start-end" byte offsets. */
+        val MEDIA_RANGE = Regex("\\d{1,12}-\\d{1,12}")
 
         /**
          * `{ url | manifest, headers?, mimeType?, durationMs?, expiresInMs?, bitDepth?, sampleRate?, codec?, source?, recordingId? }`;
@@ -165,6 +183,10 @@ data class AudioStream(
                 bitDepth = long("bitDepth")?.toInt()?.takeIf { it in 8..32 },
                 sampleRate = long("sampleRate")?.toInt()?.takeIf { it in 8_000..768_000 },
                 codec = (o["codec"] as? JsonPrimitive)?.contentOrNull?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9.+-]{1,16}")) },
+                trackKey = (o["trackKey"] as? JsonPrimitive)?.contentOrNull?.takeIf { TRACK_KEY.matches(it) },
+                mediaRanges = (o["mediaRanges"] as? JsonArray)?.mapNotNull { e ->
+                    (e as? JsonPrimitive)?.contentOrNull?.takeIf { MEDIA_RANGE.matches(it) }
+                }?.take(128).orEmpty(),
             )
             val manifest = (o["manifest"] as? JsonPrimitive)?.contentOrNull
             if (manifest != null) {
@@ -311,6 +333,8 @@ data class DownloadFile(
     /** The extension found this file by the song's ISRC (the exact recording). */
     val isrcMatched: Boolean,
     val transform: FileTransform? = null,
+    /** The key of samples the provider encrypted in this file (CENC `cenc`, 32 hex chars), read clear while it is saved. */
+    val trackKey: String? = null,
 ) {
     val lossless get() = format == "flac" || format == "dash-flac"
 
@@ -369,6 +393,7 @@ data class DownloadFile(
                 provider = str("provider")?.take(40)?.ifBlank { null },
                 isrcMatched = (o["isrcMatched"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 transform = transform,
+                trackKey = str("trackKey")?.takeIf { AudioStream.TRACK_KEY.matches(it) },
             )
         }
     }

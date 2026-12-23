@@ -38,11 +38,12 @@ internal object DashFlacRemux {
         return MpdPlan(initUrl, mediaTmpl, startNumber, segCount)
     }
 
-    /** [streamUrl] is either a `data:application/dash+xml;base64,…` URI or the MPD text itself. */
-    fun download(streamUrl: String, outFile: java.io.File, headers: Map<String, String> = emptyMap()): Boolean = runCatching {
+    /** [streamUrl] is either a `data:application/dash+xml;base64,…` URI or the MPD text itself. [trackKey] decrypts the samples the provider encrypted (CENC `cenc`), so a file that starts free and continues encrypted is saved whole. */
+    fun download(streamUrl: String, outFile: java.io.File, headers: Map<String, String> = emptyMap(), trackKey: String? = null): Boolean = runCatching {
         val plan = parseMpd(streamUrl) ?: return false
         val initBytes = httpBytes(plan.initUrl, headers) ?: return false
         val streamInfo = flacStreamInfoFromInit(initBytes) ?: return false
+        val key = CencCrypt.key(trackKey)
 
         java.io.BufferedOutputStream(java.io.FileOutputStream(outFile)).use { out ->
             out.write(byteArrayOf(0x66, 0x4c, 0x61, 0x43)) // "fLaC"
@@ -58,7 +59,7 @@ internal object DashFlacRemux {
                 val numbers = (plan.startNumber until plan.startNumber + plan.segmentCount).toList()
                 for (batch in numbers.chunked(PARALLEL_SEGMENTS * 2)) {
                     val parts = batch.map { n -> pool.submit<ByteArray?> { httpBytes(plan.mediaTemplate.replace("\$Number$", n.toString()), headers) } }
-                    for (p in parts) writeMdatPayloads(p.get() ?: return false, out)
+                    for (p in parts) writeMdatPayloads(p.get() ?: return false, out, key)
                 }
             } finally {
                 pool.shutdownNow()
@@ -96,9 +97,10 @@ internal object DashFlacRemux {
         return init.copyOfRange(k + 12, k + 12 + len)
     }
 
-    /** Append every `mdat` box payload (the FLAC frames) from an MP4 fragment. */
-    private fun writeMdatPayloads(seg: ByteArray, out: java.io.OutputStream) {
+    /** Append every `mdat` box payload (the FLAC frames) from an MP4 fragment, decrypting the samples its preceding `moof` says are encrypted ([key]). */
+    private fun writeMdatPayloads(seg: ByteArray, out: java.io.OutputStream, key: ByteArray? = null) {
         var i = 0
+        var table: CencCrypt.Table? = null
         while (i + 8 <= seg.size) {
             var size = ((seg[i].toLong() and 0xFF) shl 24) or ((seg[i + 1].toLong() and 0xFF) shl 16) or
                 ((seg[i + 2].toLong() and 0xFF) shl 8) or (seg[i + 3].toLong() and 0xFF)
@@ -112,10 +114,21 @@ internal object DashFlacRemux {
             }
             val remaining = (seg.size - i).toLong()
             if (size < hdr || size > remaining) break
-            if (seg[i + 4] == 0x6D.toByte() && seg[i + 5] == 0x64.toByte() &&
-                seg[i + 6] == 0x61.toByte() && seg[i + 7] == 0x74.toByte() // "mdat"
-            ) {
-                out.write(seg, i + hdr, (size - hdr).toInt())
+            val type = String(seg, i + 4, 4, Charsets.US_ASCII)
+            if (type == "moof" && size <= 8L * 1024 * 1024) {
+                table = runCatching { CencCrypt.table(seg.copyOfRange(i, i + size.toInt()), i.toLong()) }.getOrNull()
+            }
+            if (type == "mdat") {
+                val len = (size - hdr).toInt()
+                val payloadStart = i + hdr
+                val cursor = key?.let { k -> table?.let { t -> CencCrypt.Cursor(t, k, payloadStart.toLong()) } }
+                if (cursor != null) {
+                    val payload = seg.copyOfRange(payloadStart, payloadStart + len)
+                    cursor.crypt(payload, 0, len, payloadStart.toLong())
+                    out.write(payload)
+                } else {
+                    out.write(seg, payloadStart, len)
+                }
             }
             i += size.toInt()
         }

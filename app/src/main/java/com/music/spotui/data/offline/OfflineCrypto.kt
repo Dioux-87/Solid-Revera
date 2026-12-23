@@ -229,7 +229,11 @@ object OfflineCrypto {
 
         /** The address an extension gave; from its start read ahead when there is one (else as usual). */
         private fun openUrl(dataSpec: DataSpec, stream: app.myspoti.extensions.AudioStream): Long {
-            active = net
+            /* Some providers encrypt the fragments after a clear start (CENC `cenc`, the key in the
+               answer's `trackKey`): read the address through the source that turns those samples
+               back into clear bytes, so the cache below holds a file that plays whole. */
+            val cencKey = if (stream.transform == null) CencCrypt.key(stream.trackKey) else null
+            active = if (cencKey != null) CencCrypt.CencSource(net, cencKey, stream.mediaRanges) else net
             val spec = dataSpec.buildUpon().setUri(Uri.parse(stream.url))
                 .setHttpRequestHeaders(dataSpec.httpRequestHeaders + stream.headers).build()
             stream.transform?.let { transform ->
@@ -257,7 +261,7 @@ object OfflineCrypto {
                     if (rest == C.LENGTH_UNSET.toLong()) dataSpec.length else minOf(rest,dataSpec.length)
                 return transformedLeft
             }
-            val ahead = if (dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET.toLong())
+            val ahead = if (cencKey == null && dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET.toLong())
                 StreamHead.take(dataSpec.uri.lastPathSegment.orEmpty(), stream.url) else null
             if (ahead != null) {
                 try {
@@ -271,7 +275,7 @@ object OfflineCrypto {
                     runCatching { net.close() }
                 }
             }
-            return net.open(spec).also { n ->
+            return active.open(spec).also { n ->
                 android.util.Log.d(LOG, "stream: opened at ${dataSpec.position}, ${if (n == C.LENGTH_UNSET.toLong()) "length unknown" else "$n bytes"}")
             }
         }

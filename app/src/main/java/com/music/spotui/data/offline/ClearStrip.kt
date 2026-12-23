@@ -12,8 +12,11 @@ import androidx.media3.datasource.DataSpec
  * to plain FLAC by the downloads, play at full volume. The player would take the marking for real
  * DRM (there is no license to get) and play the stream near-silently. Here each `moov` and `moof`
  * (small boxes) is read whole and its DRM box types are renamed away in place — same sizes, every
- * offset untouched — so the extractor sees the clear file it is. A stream opened from its start is
- * walked; later opens (positions inside the media) pass through, the boxes having been read then.
+ * offset untouched — so the extractor sees the clear file it is. Every open of such a stream is
+ * walked: a seek lands on a box boundary (the extractor's own index points at moof starts), so
+ * the markings are stripped there too — passing a mid-file open through left the
+ * `senc`/`saiz`/`saio` markers for the extractor to trip on. A read that is not at a boundary
+ * degrades at the first header that is not a box and goes out untouched.
  */
 @UnstableApi
 internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(false) {
@@ -30,7 +33,8 @@ internal class ClearStrip(private val upstream: DataSource) : BaseDataSource(fal
 
     override fun open(dataSpec: DataSpec): Long {
         // Only an extension's stream (ext://) carries the false marking; anything else passes.
-        walking = dataSpec.position == 0L && dataSpec.uri.scheme == com.music.spotui.extensions.ExtensionAudio.SCHEME
+        // Walked at every position: a mid-file seek still meets moov/moof boxes to strip.
+        walking = dataSpec.uri.scheme == com.music.spotui.extensions.ExtensionAudio.SCHEME
         app.myspoti.host.android.AppLog.d("clearstrip: open pos=${dataSpec.position} walk=$walking")
         ready = null; readyAt = 0; bodyLeft = 0; toEof = false
         val left = upstream.open(dataSpec)

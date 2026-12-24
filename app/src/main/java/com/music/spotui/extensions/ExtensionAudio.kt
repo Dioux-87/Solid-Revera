@@ -36,7 +36,19 @@ object ExtensionAudio {
     private val known = ConcurrentHashMap<String, Known>()
 
     /** Drops every remembered answer (an extension was removed: none of them may keep playing from it). */
-    fun forgetAll() = known.clear()
+    fun forgetAll() {
+        known.clear()
+        // The answers kept on disk are remembered answers too: left behind, they came back at
+        // the next launch (an uninstalled source kept playing; a quality changed in an
+        // extension's settings kept serving the old quality).
+        Saved.clearAll()
+    }
+
+    /** Drops the remembered answers [providerId] gave (its settings changed: what it answers may have changed with them). */
+    fun forgetProvider(providerId: String) {
+        known.entries.removeIf { it.value.stream.providerId == providerId }
+        Saved.clearProvider(providerId)
+    }
 
     internal fun allowed(trackId: String): Boolean = known[trackId]?.stream
         ?.let(com.music.spotui.data.preferences.LosslessWifiPref::allows) ?: false
@@ -45,7 +57,10 @@ object ExtensionAudio {
      * Drops the answers kept for every song but [playing] (the audio sources changed: the songs
      * after it are asked again, in the new order; the one playing keeps its stream for seeks).
      */
-    fun forgetAllBut(playing: String?) { known.keys.removeIf { it != playing } }
+    fun forgetAllBut(playing: String?) {
+        known.keys.removeIf { it != playing }
+        Saved.clearExcept(playing)
+    }
 
     fun uri(s: SongsModel): Uri = Uri.Builder().scheme(SCHEME).authority("track").appendPath(OfflineSongKey.of(s))
         .appendQueryParameter("title", s.title).appendQueryParameter("artist", s.singer)
@@ -202,6 +217,42 @@ object ExtensionAudio {
                 }
             }
         }
+
+        /** The kept answers as (track id, provider) pairs; an unreadable entry is dropped. */
+        private fun kept(): List<Pair<String, String?>> {
+            val p = prefs
+            return p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }.map { id ->
+                val provider = runCatching {
+                    val o = kotlinx.serialization.json.Json.parseToJsonElement(p.getString("a:$id", null) ?: return@runCatching null) as kotlinx.serialization.json.JsonObject
+                    (o["provider"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+                }.getOrNull()
+                id to provider
+            }
+        }
+
+        /** Keeps only [keepIds]' saved answers. */
+        private fun rewrite(keepIds: List<String>) {
+            val p = prefs
+            val all = p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+            p.edit().apply {
+                (all - keepIds.toSet()).forEach { remove("a:$it") }
+                putString("order", keepIds.joinToString(","))
+            }.apply()
+        }
+
+        /** Drops every saved answer (see [forgetAll]). */
+        fun clearAll() = runCatching { prefs.edit().clear().apply() }
+
+        /** Keeps only [trackId]'s saved answer, if any (see [forgetAllBut]). */
+        fun clearExcept(trackId: String?) {
+            if (trackId == null) { clearAll(); return }
+            runCatching { rewrite(kept().map { it.first }.filter { it == trackId }) }
+        }
+
+        /** Drops the saved answers [providerId] gave (see [forgetProvider]). */
+        fun clearProvider(providerId: String) {
+            runCatching { rewrite(kept().filter { it.second != providerId }.map { it.first }) }
+        }
     }
 
     /** [stream], from the source picked for it in the player (SongPlayer.switchSource), is the song [trackId]'s audio from now on. */
@@ -240,13 +291,15 @@ object ExtensionAudio {
 
     /**
      * A page just opened: the first of its [songs] are asked ahead, and a DASH answer's index and
-     * first segment fetched, so a tap starts at once. 3 songs on Wi-Fi, 1 on mobile data; none
-     * offline or with the data saver on. A song asked a moment ago is not asked again.
+     * first segment fetched, so a tap starts at once. 3 songs on any connection (an answer is a
+     * manifest-sized reply, a DASH answer's index and first segment only: against seconds of
+     * dead air on a cold tap); none offline or with the data saver on. A song asked a moment
+     * ago is not asked again.
      */
     suspend fun warm(songs: List<SongsModel>) {
         if (!Extensions.hasAudioSource() || com.music.spotui.data.DataSaver.active || !OfflineStore.isOnline(com.music.spotui.di.Graph.app)) return
         if (com.music.spotui.di.SongPlayer.activeDevice.value != null) return
-        val count = if (com.music.spotui.data.DataSaver.metered) 1 else 3
+        val count = 3
         songs.asSequence()
             .filter { it.spotifyTrackId.isNotBlank() && it.playable && !OfflineStore.isDownloaded(it.spotifyTrackId) }
             .filter { known[it.spotifyTrackId]?.fresh != true }

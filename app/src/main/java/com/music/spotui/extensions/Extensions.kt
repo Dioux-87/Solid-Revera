@@ -479,9 +479,17 @@ object Extensions {
         val s = settingsOf(id)
         if (json == null) s.remove(key) else s.set(key, json)
         val base = app.myspoti.extensions.Setting.baseKey(key)
-        // Its quality changed: the answers kept in the old quality are stale, so the
-        // next ask of any song reads the new one (a role: quality choice only).
-        if (manifest(id)?.settings?.any { it.key == base && it.role == app.myspoti.extensions.Setting.ROLE_QUALITY } == true) {
+        val m = manifest(id)
+        if (m != null && app.myspoti.extensions.Action.AUDIO_SOURCE in m.actionSet()) {
+            // A setting of an audio source can change what it answers (a quality choice may
+            // carry no role): the answers it gave are stale, and a miss or a cooldown from
+            // before must not keep the next ask from reaching it.
+            ExtensionAudio.forgetProvider(id)
+            misses.clear()
+            cooldown.forget(id)
+        } else if (m?.settings?.any { it.key == base && it.role == app.myspoti.extensions.Setting.ROLE_QUALITY } == true) {
+            // Its quality changed: the answers kept in the old quality are stale, so the
+            // next ask of any song reads the new one (a role: quality choice only).
             ExtensionAudio.forgetAll()
         }
         // Typing changes a text field at each key: the extension hears of it once the user pauses.

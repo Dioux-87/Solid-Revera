@@ -149,7 +149,7 @@ data class AudioStream(
      * text); null when it said nothing.
      */
     fun qualityLabel(): String? = listOfNotNull(
-        codec?.uppercase(),
+        codec?.let { if (it.equals("ec-3", ignoreCase = true)) "Dolby Atmos" else it.uppercase() },
         bitDepth?.let { "$it-bit" },
         sampleRate?.let { hz -> (if (hz % 1000 == 0) "${hz / 1000}" else "%.1f".format(java.util.Locale.ROOT, hz / 1000.0)) + " kHz" },
     ).takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: source

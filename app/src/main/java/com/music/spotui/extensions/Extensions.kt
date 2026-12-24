@@ -479,6 +479,11 @@ object Extensions {
         val s = settingsOf(id)
         if (json == null) s.remove(key) else s.set(key, json)
         val base = app.myspoti.extensions.Setting.baseKey(key)
+        // Its quality changed: the answers kept in the old quality are stale, so the
+        // next ask of any song reads the new one (a role: quality choice only).
+        if (manifest(id)?.settings?.any { it.key == base && it.role == app.myspoti.extensions.Setting.ROLE_QUALITY } == true) {
+            ExtensionAudio.forgetAll()
+        }
         // Typing changes a text field at each key: the extension hears of it once the user pauses.
         settingJobs.remove("$id\u0000$base")?.cancel()
         settingJobs["$id\u0000$base"] = scope.launch { kotlinx.coroutines.delay(SETTING_PAUSE_MS); sendSetting(id, base, pressed = false) }

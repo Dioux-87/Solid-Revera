@@ -14,7 +14,7 @@ internal object LosslessStreamingPolicy {
         val labels = "$codec $mime ${stream.source.orEmpty().lowercase()}"
         if (listOf("flac", "alac", "lossless", "wav", "aiff", "pcm").any { it in labels } ||
             listOf(".flac", ".wav", ".aif", ".aiff").any(path::endsWith)) return false
-        return codec in setOf("aac", "mp3", "opus", "vorbis", "mp4a", "mp4a.40.2", "mp4a.40.5") ||
+        return codec in setOf("aac", "mp3", "opus", "vorbis", "mp4a", "mp4a.40.2", "mp4a.40.5", "ec-3") ||
             mime in setOf("audio/aac", "audio/aacp", "audio/mpeg", "audio/mp3", "audio/opus", "audio/vorbis") ||
             listOf(".mp3", ".aac", ".opus").any(path::endsWith)
     }

@@ -27,6 +27,7 @@ class LosslessStreamingPolicyTest {
 
     @Test fun cellularAllowsExplicitlyLossyFormats() {
         for (s in listOf(stream("aac"), stream("MP3"), stream("opus"), stream("vorbis"),
+            stream("ec-3"), stream("ec-3", mime = "audio/mp4"),
             stream(mime = "audio/mpeg"), stream(url = "https://example.test/a.aac?x=1")))
             assertTrue(s.toString(), allowed(s))
     }

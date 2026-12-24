@@ -243,7 +243,12 @@ internal fun extractMpdUrls(mpd: String): List<String> {
     }
     val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = false
-        isXIncludeAware = false
+        // Best-effort, like the features below: Android's built-in factory does not implement
+        // XInclude at all, and its setXIncludeAware throws UnsupportedOperationException
+        // ("This parser does not support specification \"Unknown\" version \"0.0\"") whatever the
+        // argument — which turned every DASH-manifest source off. XInclude processing is off
+        // anyway there, and DOCTYPE/ENTITY were already rejected lexically above.
+        runCatching { this.isXIncludeAware = false }
         isExpandEntityReferences = false
         runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
         runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }

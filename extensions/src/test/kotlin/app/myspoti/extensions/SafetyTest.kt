@@ -97,6 +97,18 @@ class SafetyTest {
         assertNotNull(run(script, manifest(audioActions, Media(listOf("cdn.other.org")))).second)
     }
 
+    @Test fun dashManifestUrlsAreExtractedAndDoctypeRefused() {
+        // The MPD the URL check reads: BaseURL texts plus absolute segment attributes.
+        val withBase = """<MPD><Period><BaseURL>https://cdn.example.org/seg/</BaseURL><SegmentTemplate initialization="init.mp4" media="s.mp4"/></Period></MPD>"""
+        assertEquals(listOf("https://cdn.example.org/seg/"), extractMpdUrls(withBase))
+        val absolute = """<MPD><SegmentTemplate initialization="https://cdn.example.org/i.mp4" media="https://cdn.example.org/m.mp4"/></MPD>"""
+        assertEquals(setOf("https://cdn.example.org/i.mp4", "https://cdn.example.org/m.mp4"), extractMpdUrls(absolute).toSet())
+        // The XXE guard is lexical, so it holds even where the platform parser refuses the
+        // hardening features (Android's factory throws on setXIncludeAware and the Xerces URIs).
+        try { extractMpdUrls("""<MPD><!DOCTYPE foo></MPD>"""); fail() } catch (_: ExtensionException) { }
+        try { extractMpdUrls("""<Playlist><item media="https://cdn.example.org/x.mp4"/></Playlist>"""); fail() } catch (_: ExtensionException) { }
+    }
+
     @Test fun olderManifestWithoutMediaKeepsPublicHosts() {
         // Migration: an extension published before `media` still gets audio from any public host.
         val m = manifest(audioActions, media = null)

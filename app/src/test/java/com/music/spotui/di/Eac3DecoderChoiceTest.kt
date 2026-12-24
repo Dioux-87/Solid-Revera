@@ -19,6 +19,7 @@ class Eac3DecoderChoiceTest {
 
     @Test fun onlyEac3AndAc3AreHandled() {
         assertTrue(Eac3DecoderChoice.handlesMime("audio/eac3"))
+        assertTrue(Eac3DecoderChoice.handlesMime("audio/eac3-joc"))
         assertTrue(Eac3DecoderChoice.handlesMime("audio/ac3"))
         assertFalse(Eac3DecoderChoice.handlesMime("audio/flac"))
         assertFalse(Eac3DecoderChoice.handlesMime("audio/mp4"))

@@ -11,7 +11,7 @@ import app.myspoti.host.android.AppLog
  */
 internal object Eac3DecoderChoice {
     fun handlesMime(mime: String?): Boolean =
-        mime == MimeTypes.AUDIO_E_AC_3 || mime == MimeTypes.AUDIO_AC_3
+        mime == MimeTypes.AUDIO_E_AC3 || mime == MimeTypes.AUDIO_AC3 || mime == MimeTypes.AUDIO_E_AC3_JOC
 
     /**
      * A handled mime gets only its software decoders (the [all] list unchanged when the device

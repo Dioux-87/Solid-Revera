@@ -57,4 +57,48 @@ class LastExitTest {
         assertEquals(listOf(long.take(200)), lines)
         assertFalse(lines[0].contains(">>>"))
     }
+
+    /* --- the protobuf reading: field numbers are debuggerd's tombstone.proto --- */
+
+    private fun v(value: Long): ByteArray {
+        var rest = value
+        val out = java.io.ByteArrayOutputStream()
+        do {
+            var b = (rest and 0x7F).toInt()
+            rest = rest ushr 7
+            if (rest != 0L) b = b or 0x80
+            out.write(b)
+        } while (rest != 0L)
+        return out.toByteArray()
+    }
+    private fun vf(num: Int, value: Long) = v((num shl 3).toLong()) + v(value)
+    private fun lf(num: Int, payload: ByteArray) = v(((num shl 3) or 2).toLong()) + v(payload.size.toLong()) + payload
+    private fun sf(num: Int, s: String) = lf(num, s.toByteArray(Charsets.UTF_8))
+
+    @Test fun `the crashed thread and its frames are read from the record`() {
+        fun frame(func: String, file: String, off: Long): ByteArray =
+            sf(4, func) + vf(2, 0x1234) + vf(5, off) + sf(6, file)
+        fun thread(id: Long, name: String, frames: List<ByteArray>): ByteArray =
+            vf(1, id) + sf(2, name) + frames.fold(ByteArray(0)) { a, f -> a + lf(4, f) }
+        fun entry(id: Long, t: ByteArray) = lf(16, vf(1, id) + lf(2, t))
+
+        val signal = vf(1, 11) + sf(2, "SIGSEGV") + vf(3, 1) + sf(4, "SEGV_MAPERR") + vf(8, 1) + vf(9, 0xDEAD)
+        val waiting = thread(111, "Signal Catcher", listOf(frame("wait", "libart.so", 8)))
+        val crashed = thread(4242, "c2.decoder", listOf(
+            frame("mapReadView", "/system/lib64/libmedia.so", 0x20),
+            frame("decodeFrame", "/system/lib64/libmedia.so", 0x99),
+        ))
+        val tombstone = vf(5, 999) + vf(6, 4242) + lf(10, signal) + sf(14, "something died") +
+            entry(111, waiting) + entry(4242, crashed)
+
+        val lines = LastExit.tombstoneCrashLines(tombstone)
+        assertTrue(lines[0], lines[0].contains("signal 11 SIGSEGV"))
+        assertTrue(lines[0], lines[0].contains("SEGV_MAPERR"))
+        assertTrue(lines[0], lines[0].contains("fault 0xdead"))
+        assertTrue(lines[0], lines[0].contains("c2.decoder"))
+        assertTrue(lines[1], lines[1].contains("abort: something died"))
+        assertTrue(lines[2], lines[2].contains("#0 mapReadView (/system/lib64/libmedia.so+0x20)"))
+        assertTrue(lines[3], lines[3].contains("#1 decodeFrame"))
+        assertFalse(lines.joinToString("\n").contains("Signal Catcher"))
+    }
 }

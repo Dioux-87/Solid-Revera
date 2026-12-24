@@ -111,4 +111,140 @@ object LastExit {
         val rest = strings.filter { wanted.containsMatchIn(it) }
         return (signal + header + frames + rest).distinct().take(28).map { it.take(200) }
     }
+
+    /** A minimal protobuf wire reader: just enough to walk a tombstone's fields. */
+    private class Wire(private val b: ByteArray) {
+        var p = 0
+        fun varint(): Long {
+            var r = 0L
+            var s = 0
+            while (p < b.size) {
+                val x = b[p++].toInt() and 0xFF
+                r = r or ((x and 0x7F).toLong() shl s)
+                if (x and 0x80 == 0) return r
+                s += 7
+                if (s > 63) break
+            }
+            return r
+        }
+        fun delimited(): ByteArray {
+            val n = varint().toInt()
+            if (n < 0 || p + n > b.size) { p = b.size; return ByteArray(0) }
+            val out = b.copyOfRange(p, p + n); p += n; return out
+        }
+        fun skip(wire: Int) {
+            when (wire) {
+                0 -> varint()
+                1 -> p = minOf(b.size, p + 8)
+                2 -> delimited()
+                5 -> p = minOf(b.size, p + 4)
+                else -> p = b.size
+            }
+        }
+    }
+
+    private fun wireFields(b: ByteArray, handle: (Int, Int, Wire) -> Unit) {
+        val w = Wire(b)
+        while (w.p < b.size) {
+            val tag = w.varint()
+            handle((tag shr 3).toInt(), (tag and 7).toInt(), w)
+        }
+    }
+
+    /**
+     * The tombstone read as the protobuf it is (system/core debuggerd/tombstone.proto): the
+     * signal, the abort message and the crashed thread's own backtrace — the thread whose id the
+     * record's tid names. Field numbers are that schema's; an unknown shape throws and the caller
+     * falls back to [tombstoneLines].
+     */
+    internal fun tombstoneCrashLines(bytes: ByteArray): List<String> {
+        var tid = -1L
+        var signo = -1L
+        var signame = ""
+        var sigcode = -1L
+        var codeName = ""
+        var fault = -1L
+        var abort = ""
+        val threads = HashMap<Long, Pair<String, List<String>>>()
+        wireFields(bytes) { num, wire, w ->
+            when (num) {
+                6 -> if (wire == 0) tid = w.varint() else w.skip(wire)
+                14 -> if (wire == 2) abort = String(w.delimited(), Charsets.UTF_8) else w.skip(wire)
+                10 -> if (wire == 2) wireFields(w.delimited()) { n2, w2, r ->
+                    when (n2) {
+                        1 -> if (w2 == 0) signo = r.varint() else r.skip(w2)
+                        2 -> if (w2 == 2) signame = String(r.delimited(), Charsets.UTF_8) else r.skip(w2)
+                        3 -> if (w2 == 0) sigcode = r.varint() else r.skip(w2)
+                        4 -> if (w2 == 2) codeName = String(r.delimited(), Charsets.UTF_8) else r.skip(w2)
+                        9 -> if (w2 == 0) fault = r.varint() else r.skip(w2)
+                        else -> r.skip(w2)
+                    }
+                } else w.skip(wire)
+                16 -> if (wire == 2) { // threads map entry: 1 = the thread's id, 2 = the thread
+                    var key = -1L
+                    var value: ByteArray? = null
+                    wireFields(w.delimited()) { n2, w2, r ->
+                        when (n2) {
+                            1 -> if (w2 == 0) key = r.varint() else r.skip(w2)
+                            2 -> if (w2 == 2) value = r.delimited() else r.skip(w2)
+                            else -> r.skip(w2)
+                        }
+                    }
+                    val vb = value
+                    if (key >= 0 && vb != null) threads[key] = parseThread(vb)
+                } else w.skip(wire)
+                else -> w.skip(wire)
+            }
+        }
+        val (threadName, frames) = threads[tid] ?: ("" to emptyList())
+        val out = ArrayList<String>()
+        out += buildString {
+            append("signal ").append(signo).append(' ').append(signame)
+            if (codeName.isNotEmpty()) append(" (").append(sigcode).append(' ').append(codeName).append(')')
+            if (fault >= 0) append(" fault 0x").append(java.lang.Long.toHexString(fault))
+            if (threadName.isNotEmpty()) append(" thread '").append(threadName).append("' tid ").append(tid)
+        }
+        if (abort.isNotEmpty()) out += "abort: $abort"
+        frames.take(10).forEachIndexed { i, f -> out += "  #$i $f" }
+        return out
+    }
+
+    private fun parseThread(b: ByteArray): Pair<String, List<String>> {
+        var name = ""
+        val frames = ArrayList<String>()
+        wireFields(b) { num, wire, w ->
+            when (num) {
+                2 -> if (wire == 2) name = String(w.delimited(), Charsets.UTF_8) else w.skip(wire)
+                4 -> if (wire == 2) frames += parseFrame(w.delimited()) else w.skip(wire)
+                else -> w.skip(wire)
+            }
+        }
+        return name to frames
+    }
+
+    private fun parseFrame(b: ByteArray): String {
+        var pc = -1L
+        var func = ""
+        var off = -1L
+        var file = ""
+        wireFields(b) { num, wire, w ->
+            when (num) {
+                2 -> if (wire == 0) pc = w.varint() else w.skip(wire)
+                4 -> if (wire == 2) func = String(w.delimited(), Charsets.UTF_8) else w.skip(wire)
+                5 -> if (wire == 0) off = w.varint() else w.skip(wire)
+                6 -> if (wire == 2) file = String(w.delimited(), Charsets.UTF_8) else w.skip(wire)
+                else -> w.skip(wire)
+            }
+        }
+        val where = StringBuilder()
+        if (func.isNotEmpty()) where.append(func)
+        if (file.isNotEmpty()) {
+            if (where.isNotEmpty()) where.append(' ')
+            where.append('(').append(file)
+            if (off > 0) where.append("+0x").append(java.lang.Long.toHexString(off))
+            where.append(')')
+        }
+        if (where.isEmpty()) where.append("pc 0x").append(java.lang.Long.toHexString(pc))
+        return where.toString()
+    }
 }

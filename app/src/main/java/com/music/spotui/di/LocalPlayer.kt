@@ -116,11 +116,17 @@ object LocalPlayer {
             val state = DeckVolume()
             deckVolumes[p] = state
             p.addListener(object : Player.Listener {
+                private var lastAudioDesc: String? = null
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (!events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
                     val audio = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
                     val format = audio?.let { group ->
                         (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)
+                    }
+                    val desc = format?.let { "${it.sampleMimeType}/${it.codecs} ch=${it.channelCount} sr=${it.sampleRate}" }
+                    if (desc != null && desc != lastAudioDesc) {
+                        lastAudioDesc = desc
+                        log("audio track: $desc")
                     }
                     state.trackGainDb = localTrackGainDb(format?.metadata)
                     updateVolumeNormalization(p)
@@ -143,9 +149,13 @@ object LocalPlayer {
         init {
             setMediaCodecSelector(SoftwareEac3Selector)
             runCatching {
-                if (androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable()) {
-                    AppLog.d("ffmpeg: eac3/ac3 software decoding available")
-                }
+                AppLog.d(
+                    if (androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable()) {
+                        "ffmpeg: available v${androidx.media3.decoder.ffmpeg.FfmpegLibrary.getVersion()}"
+                    } else {
+                        "ffmpeg: NOT available (libffmpegJNI failed to load)"
+                    }
+                )
             }
         }
 

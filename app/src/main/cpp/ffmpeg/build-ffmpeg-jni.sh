@@ -41,7 +41,7 @@ for abi in arm64-v8a armeabi-v7a; do
     EXTRA=""
     if [ "$abi" = "arm64-v8a" ]; then EXTRA="-Wl,-Bsymbolic"; fi
     "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/$TC" \
-        -shared -fPIC -O2 -std=c++11 \
+        -shared -fPIC -O2 -std=c++11 -static-libstdc++ \
         -I"$FF/ffmpeg" \
         "$FF/ffmpeg_jni.cc" \
         -o "src/main/jniLibs/$abi/libffmpegJNI.so" \

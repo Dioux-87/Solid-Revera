@@ -254,6 +254,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("androidx.media3:media3-datasource:1.8.0")
     implementation("androidx.media3:media3-database:1.8.0")
+    // Annotations the vendored Media3 FFmpeg decoder sources import (its own module gets them
+    // from Media3's build config; as app sources they need the dependency here).
+    implementation("org.checkerframework:checker-qual:3.37.0")
 
     // Screenshots of the TV screens on the computer (TvScreenshotTest): Robolectric draws them, Roborazzi saves them.
     testImplementation("org.robolectric:robolectric:4.14.1")

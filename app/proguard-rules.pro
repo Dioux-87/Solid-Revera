@@ -94,3 +94,12 @@
 # fields by name over JNI (OnnxTensor, TensorInfo, OnnxJavaType, OrtException...). Renamed by R8,
 # the first analysis aborted the process (native crash, dev 3135, the first minified build with it).
 -keep class ai.onnxruntime.** { *; }
+
+# FFmpeg decoder (vendored Media3 sources): native method names must survive shrinking,
+# and growOutputBuffer is called from the JNI code.
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+-keep, includedescriptorclasses class androidx.media3.decoder.ffmpeg.FfmpegAudioDecoder {
+  private java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer, int);
+}

@@ -140,7 +140,35 @@ object LocalPlayer {
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private open class AudioRenderers : androidx.media3.exoplayer.DefaultRenderersFactory(Graph.app) {
-        init { setMediaCodecSelector(SoftwareEac3Selector) }
+        init {
+            setMediaCodecSelector(SoftwareEac3Selector)
+            runCatching {
+                if (androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable()) {
+                    AppLog.d("ffmpeg: eac3/ac3 software decoding available")
+                }
+            }
+        }
+
+        override fun buildAudioRenderers(
+            context: android.content.Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            audioSink: androidx.media3.exoplayer.audio.AudioSink,
+            eventHandler: android.os.Handler,
+            eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+            out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+        ) {
+            // Cyan's Atmos tracks kill the platform E-AC-3 decoders with a native SIGSEGV
+            // (v14/v15 tombstones): they decode in the bundled FFmpeg here instead, built with
+            // only the ac3/eac3 decoders, so this renderer claims nothing else and every other
+            // format still reaches the MediaCodec renderer below.
+            if (androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable()) {
+                out.add(androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+            }
+            super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+        }
+
         override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
             val builder = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                 // The Media3 float-output path leaves out the equalizer and other custom stages.

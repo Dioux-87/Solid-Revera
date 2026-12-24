@@ -376,3 +376,15 @@ listOf("debug", "release").forEach { buildType ->
         if (name == "assemble$variant") finalizedBy(signApksWithLineage)
     }
 }
+
+// Bundled FFmpeg (eac3/ac3 decoders only) for the Atmos tracks the platform decoders crash on:
+// built into src/main/jniLibs before packaging (see the script; a no-op without an Android SDK,
+// and skipped once built). CI clones FFmpeg release/6.0 and caches nothing, so this runs there.
+tasks.register<Exec>("buildFfmpegJni") {
+    group = "native"
+    description = "Builds FFmpeg (eac3/ac3) + Media3 JNI glue into src/main/jniLibs (arm ABIs)"
+    workingDir = projectDir
+    commandLine("bash", "src/main/cpp/ffmpeg/build-ffmpeg-jni.sh")
+    outputs.upToDateWhen { false }
+}
+tasks.named("preBuild") { dependsOn("buildFfmpegJni") }

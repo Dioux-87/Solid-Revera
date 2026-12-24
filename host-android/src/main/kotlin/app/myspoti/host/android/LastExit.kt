@@ -89,9 +89,11 @@ object LastExit {
     }
 
     /**
-     * The tombstone's printable strings worth reading: the abort message and signal first, then the
-     * frames' libraries and functions (de-duplicated, 40 at most). No parsing of the protobuf: its
-     * strings are stored as they are.
+     * The tombstone's printable strings worth reading, in the order that answers "what died":
+     * the signal and abort message, the header with the crashed thread's name, then the first
+     * (crashed thread's) frames, then whatever else matches. Without the order the signal drowned
+     * below unrelated threads' frames (reported: an E-AC-3 decoder crash whose report was a jumble
+     * of wait frames). No parsing of the protobuf: its strings are stored as they are.
      */
     internal fun tombstoneLines(bytes: ByteArray): List<String> {
         val strings = ArrayList<String>()
@@ -100,6 +102,13 @@ object LastExit {
         for (b in bytes) { val c = b.toInt() and 0xff; if (c in 0x20..0x7e) cur.append(c.toChar()) else flush() }
         flush()
         val wanted = Regex("abort|signal|SIG[A-Z]+|JNI|Exception|Error|\\.so\\b|\\.apk|java_|Java_|onnx|art::", RegexOption.IGNORE_CASE)
-        return strings.filter { wanted.containsMatchIn(it) }.distinct().take(40).map { it.take(200) }
+        val signal = strings.filter { it.contains("signal ", true) || it.contains("abort message", true) }
+        val header = strings.filter { it.contains(">>>") } // pid, tid and the crashed thread's name
+        // Strings after the signal line are the crashed thread's frames first (the record's order).
+        val fromSignal = strings.indexOfFirst { it.contains("signal ", true) }
+        val frames = (if (fromSignal >= 0) strings.drop(fromSignal + 1) else strings)
+            .filter { wanted.containsMatchIn(it) }.take(8)
+        val rest = strings.filter { wanted.containsMatchIn(it) }
+        return (signal + header + frames + rest).distinct().take(28).map { it.take(200) }
     }
 }

@@ -140,6 +140,7 @@ object LocalPlayer {
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private open class AudioRenderers : androidx.media3.exoplayer.DefaultRenderersFactory(Graph.app) {
+        init { setMediaCodecSelector(SoftwareEac3Selector) }
         override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
             val builder = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                 // The Media3 float-output path leaves out the equalizer and other custom stages.

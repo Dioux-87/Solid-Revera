@@ -6,7 +6,7 @@
 # skipped quietly when there is no Android SDK to build against (a plain JVM compile then
 # simply ships without the FFmpeg renderer, which the player only uses when available).
 set -eu
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/../../../.."
 FF="$PWD/src/main/cpp/ffmpeg/jni"
 if [ -f "src/main/jniLibs/arm64-v8a/libffmpegJNI.so" ] && [ -f "src/main/jniLibs/armeabi-v7a/libffmpegJNI.so" ]; then
     echo "build-ffmpeg-jni: already built, skipping"

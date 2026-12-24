@@ -17,13 +17,16 @@ if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
     echo "build-ffmpeg-jni: no Android SDK found, skipping (FFmpeg renderer stays unavailable)"
     exit 0
 fi
-NDK_VER="26.1.1090914"
-NDK_PATH="$SDK/ndk/$NDK_VER"
-if [ ! -d "$NDK_PATH" ]; then
+NDK_PATH="$(ls -d "$SDK"/ndk/*/ 2>/dev/null | sort -V | tail -1)"
+NDK_PATH="${NDK_PATH%/}"
+if [ -z "$NDK_PATH" ] || [ ! -d "$NDK_PATH/toolchains" ]; then
+    NDK_VER="27.2.12479018"
     echo "build-ffmpeg-jni: installing NDK $NDK_VER"
     yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
     "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER"
+    NDK_PATH="$SDK/ndk/$NDK_VER"
 fi
+echo "build-ffmpeg-jni: using $NDK_PATH"
 if [ ! -d "$FF/ffmpeg" ]; then
     echo "build-ffmpeg-jni: cloning FFmpeg release/6.0"
     git clone --depth 1 --branch release/6.0 https://github.com/FFmpeg/FFmpeg "$FF/ffmpeg"

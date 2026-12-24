@@ -72,6 +72,30 @@ class CencCryptTest {
         assertArrayEquals(plain, clear.copyOfRange(payloadStart, payloadStart + plain.size))
     }
 
+    @Test fun theTfhdDefaultSampleSizeLayoutDecryptsToo() {
+        // Dolby E-AC-3 fragments: the trun carries no size lanes at all; every sample is the
+        // tfhd's default_sample_size (one fixed-size frame after another).
+        val size = 24
+        val samples = listOf(size, size, size)
+        val ivs = listOf(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8), byteArrayOf(9, 9, 9, 9, 9, 9, 9, 9), byteArrayOf(7, 7, 7, 7, 7, 7, 7, 7))
+        val plain = ByteArray(size * 3) { (it * 17 + 3).toByte() }
+        val tfhdEac3 = box("tfhd", fullBox(0, 0x2003A) + be32(1) + be32(1) + be32(1536) + be32(size) + be32(0))
+        fun trunNoLanes(dataOffset: Int) = box("trun", fullBox(0, 0x1) + be32(samples.size) + be32(dataOffset))
+        val mdatSize = plain.size + 8
+        val moofSize = box("moof", mfhd() + box("traf", tfhdEac3 + trunNoLanes(0) + senc(ivs))).size
+        val moof = box("moof", mfhd() + box("traf", tfhdEac3 + trunNoLanes(moofSize + 8) + senc(ivs)))
+        val file = moof + box("mdat", encrypt(plain, samples, ivs))
+
+        val table = CencCrypt.table(moof, 0)
+        assertNotNull(table)
+        assertArrayEquals(samples.toIntArray(), table!!.sizes)
+        val payloadStart = moof.size + 8
+        val clear = file.copyOf()
+        CencCrypt.Cursor(table, key, payloadStart.toLong())
+            .crypt(clear, payloadStart, plain.size, payloadStart.toLong())
+        assertArrayEquals(plain, clear.copyOfRange(payloadStart, payloadStart + plain.size))
+    }
+
     @Test fun aFragmentWithoutSencIsClearAndUntouched() {
         val plain = ByteArray(64) { it.toByte() }
         val traf = box("traf", tfhd() + trun(listOf(64), 16, null, pairLayout = false))

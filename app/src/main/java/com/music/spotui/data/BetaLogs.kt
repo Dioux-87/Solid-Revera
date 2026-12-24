@@ -21,7 +21,9 @@ object BetaLogs {
     suspend fun recent(minutes: Int = MINUTES): String = withContext(Dispatchers.IO) {
         val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(System.currentTimeMillis() - minutes * 60_000L))
         val text = runCatching {
-            val process = ProcessBuilder(listOf("logcat", "-d", "-v", "threadtime", "--pid=${android.os.Process.myPid()}", "-T", since) +
+            // No --pid: a crash's stack belongs to a dead process, and the buffer still holds it
+            // after the restart; the time window and the tags keep the volume sane.
+            val process = ProcessBuilder(listOf("logcat", "-d", "-v", "threadtime", "-T", since) +
                 TAGS.map { "$it:V" } + listOf("AndroidRuntime:E", "*:S"))
                 .redirectErrorStream(true).start()
             process.inputStream.bufferedReader().use { it.readText() }.also { process.waitFor() }

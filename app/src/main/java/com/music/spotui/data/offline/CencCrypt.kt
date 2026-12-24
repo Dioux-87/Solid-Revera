@@ -47,13 +47,23 @@ internal object CencCrypt {
     fun table(moof: ByteArray, moofStart: Long): Table? = try {
         var dataOffset: Long? = null // trun: where sample 0 is, from the moof when tfhd says so
         var fromMoof = false
+        var defaultSize: Int? = null // tfhd: the size of every sample when the trun carries none
         var sizes: IntArray? = null
         var ivs: Array<ByteArray>? = null
         forEachBox(moof, 8, moof.size) { s, type, size ->
             if (type == TRAF) forEachBox(moof, s + 8, s + size) { s2, t2, sz2 ->
                 val body = s2 + 8
                 when (t2) {
-                    TFHD -> if (be32(moof, body) and 0xFFFFFF and 0x20000 != 0) fromMoof = true
+                    TFHD -> {
+                        val flags = be32(moof, body) and 0xFFFFFF
+                        fromMoof = flags and 0x20000 != 0
+                        // After version/flags and the track id, the optional fields in spec order.
+                        var p = body + 8
+                        if (flags and 0x1 != 0) p += 8 // base_data_offset
+                        if (flags and 0x20000 != 0) p += 4 // sample_description_index
+                        if (flags and 0x8 != 0) p += 4 // default_sample_duration
+                        if (flags and 0x10 != 0) { defaultSize = be32(moof, p); p += 4 }
+                    }
                     TRUN -> {
                         val flags = be32(moof, body) and 0xFFFFFF
                         val count = be32(moof, body + 4)
@@ -66,6 +76,8 @@ internal object CencCrypt {
                         sizes = when {
                             remaining == count * 4 -> IntArray(count) { be32(moof, p + 4 * it) }
                             remaining == count * 8 -> IntArray(count) { be32(moof, p + 8 * it + 4) }
+                            // No lanes at all (Dolby E-AC-3 fragments): tfhd's default sizes them all.
+                            remaining == 0 && (defaultSize ?: 0) > 0 -> IntArray(count) { defaultSize!! }
                             else -> null // not the layout seen in practice: leave the bytes alone
                         }
                     }

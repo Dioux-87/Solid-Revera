@@ -212,4 +212,38 @@ class HookDispatchTest {
     @Test fun withinGivesNullWhenNobodyAnswers() = runTest {
         assertNull(HookDispatch.firstInOrderWithin(listOf(1, 2), graceMs = 10) { null })
     }
+
+    // ── By quality (Dolby selected: Atmos > lossless > the rest) ──
+
+    private fun qualityRank(s: String) = when { s.contains("atmos") -> 2; s.contains("flac") -> 1; else -> 0 }
+
+    @Test fun byQualityDolbyBeatsALosslessThatAnsweredFirst() = runTest {
+        val r = HookDispatch.audioSourceByQuality(listOf("flac", "atmos"), rank = { qualityRank(it) }, topRank = 2, graceMs = 1_000) { c ->
+            delay(if (c == "atmos") 300 else 10)
+            c
+        }
+        assertEquals("atmos" to "atmos", r)
+    }
+
+    @Test fun byQualityLosslessIsTakenWhenDolbyDoesNotComeWithinTheGrace() = runTest {
+        val t0 = currentTime
+        val r = HookDispatch.audioSourceByQuality(listOf("flac", "atmos"), rank = { qualityRank(it) }, topRank = 2, graceMs = 500) { c ->
+            if (c == "atmos") { delay(5_000); "atmos" } else "flac"
+        }
+        assertEquals("flac" to "flac", r)
+        assertTrue(currentTime - t0 < 2_000)
+    }
+
+    @Test fun byQualityTopRankFromFirstIsTakenAtOnce() = runTest {
+        val t0 = currentTime
+        val r = HookDispatch.audioSourceByQuality(listOf("atmos", "flac"), rank = { qualityRank(it) }, topRank = 2, graceMs = 5_000) { c ->
+            if (c == "atmos") "atmos" else { delay(5_000); "flac" }
+        }
+        assertEquals("atmos" to "atmos", r)
+        assertTrue(currentTime - t0 < 2_000)
+    }
+
+    @Test fun byQualityNullWhenNobodyAnswers() = runTest {
+        assertNull(HookDispatch.audioSourceByQuality(listOf("a", "b"), rank = { qualityRank(it) }, topRank = 2, graceMs = 100) { null })
+    }
 }

@@ -408,7 +408,9 @@ object ExtensionAudio {
         Saved.load()
         if (!OfflineStore.isDownloaded(picked.spotifyTrackId)) {
             // A tap waits [Extensions.PICK_AUDIO_MS] for the extensions, then Spotify plays the song.
-            // The outer bound also covers a wait in the extension's queue or for extensions still loading.
+            // The outer bound gives the ask its window plus room for the ISRC lookup, a wait in
+            // the extension's queue or for extensions still loading, so a slow answer lands
+            // instead of the tap falling back to Spotify in the middle of the ask.
             // The direct path has no safe handoff after fallback; do not detach the resolution.
             picking.incrementAndGet()
             val cached = known[picked.spotifyTrackId]?.takeIf { it.fresh }?.stream
@@ -418,7 +420,7 @@ object ExtensionAudio {
             val wasStarting = Extensions.starting()
             val info = Extensions.trackInfo(picked.spotifyTrackId, picked.title, picked.singer, picked.album, picked.durationMs.toLong(), picked.coverUri)
             val first = try {
-                cached ?: withTimeoutOrNull(Extensions.PICK_AUDIO_MS + 1_000) {
+                cached ?: withTimeoutOrNull(Extensions.PICK_AUDIO_MS + 5_000) {
                     Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS)
                         ?: if (wasStarting && Extensions.awaitStarted(START_WAIT_MS)) Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS) else null
                 }

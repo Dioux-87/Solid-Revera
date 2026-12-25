@@ -15,7 +15,7 @@ object AudioSearchPref {
     private const val KEY = "audio_search_seconds"
     const val MIN = 5
     const val MAX = 15
-    const val DEFAULT = 5
+    const val DEFAULT = 15
 
     var seconds by mutableStateOf(load())
         private set

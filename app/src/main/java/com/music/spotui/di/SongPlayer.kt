@@ -2029,7 +2029,7 @@ object SongPlayer {
         return true
     }
 
-    private const val HANDOFF_START_WAIT_MS = 8_000L
+    private const val HANDOFF_START_WAIT_MS = 25_000L
     private const val HANDOFF_RESOLVE_WAIT_MS = 25_000L
     private const val HANDOFF_PAUSE_WAIT_MS = 3_000L
     private const val HANDOFF_END_GUARD_MS = 5_000L

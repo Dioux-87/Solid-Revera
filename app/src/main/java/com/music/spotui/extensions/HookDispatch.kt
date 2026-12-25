@@ -23,6 +23,21 @@ object HookDispatch {
         firstInOrder(candidates, ask)
 
     /**
+     * Audio by quality instead of by order: the best answer by [rank] (higher is better,
+     * ties to the earlier candidate), without waiting for every candidate — once an answer
+     * is in, the rest get [graceMs] to beat it, so a lossless answer in hand is taken when
+     * no Atmos comes within the grace. An answer at [topRank] is final as soon as every
+     * candidate above it has answered, since none behind it can outrank it.
+     */
+    suspend fun <C, R : Any> audioSourceByQuality(
+        candidates: List<C>,
+        rank: (R) -> Int,
+        topRank: Int,
+        graceMs: Long,
+        ask: suspend (C) -> R?,
+    ): Pair<C, R>? = bestInOrderWithin(candidates, rank, topRank, graceMs, ask)
+
+    /**
      * The first non-null answer in [candidates]' order. Answers behind it are not waited for
      * (they are cancelled); a failure is no answer.
      */
@@ -57,6 +72,44 @@ object HookDispatch {
             if (best() == null) return@coroutineScope null
             if (!settled()) withTimeoutOrNull(graceMs) { while (!settled()) awaitOne() }
             val b = best()!!
+            @Suppress("UNCHECKED_CAST")
+            candidates[b] to results[b] as R
+        } finally {
+            asked.forEach { it.cancel() }
+        }
+    }
+
+    /** The best answer by [rank] within [graceMs] of the first answer in hand (see [audioSourceByQuality]). */
+    suspend fun <C, R : Any> bestInOrderWithin(
+        candidates: List<C>,
+        rank: (R) -> Int,
+        topRank: Int,
+        graceMs: Long,
+        ask: suspend (C) -> R?,
+    ): Pair<C, R>? = coroutineScope {
+        val asked = candidates.map { c -> async { answer { ask(c) } } }
+        val done = BooleanArray(asked.size)
+        val results = arrayOfNulls<Any>(asked.size)
+        suspend fun awaitOne() = select<Unit> {
+            asked.forEachIndexed { i, d -> if (!done[i]) d.onAwait { done[i] = true; results[i] = it } }
+        }
+        @Suppress("UNCHECKED_CAST")
+        fun bestIndex(): Int? {
+            var best: Int? = null
+            for (i in results.indices) {
+                val r = results[i] ?: continue
+                val b = best
+                if (b == null || rank(r as R) > rank(results[b] as R)) best = i
+            }
+            return best
+        }
+        @Suppress("UNCHECKED_CAST")
+        fun settled() = bestIndex()?.let { b -> rank(results[b] as R) >= topRank && (0 until b).all { done[it] } } == true
+        try {
+            while (bestIndex() == null && done.any { !it }) awaitOne()
+            if (bestIndex() == null) return@coroutineScope null
+            if (!settled()) withTimeoutOrNull(graceMs) { while (!settled() && done.any { !it }) awaitOne() }
+            val b = bestIndex()!!
             @Suppress("UNCHECKED_CAST")
             candidates[b] to results[b] as R
         } finally {

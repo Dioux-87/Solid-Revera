@@ -1062,20 +1062,71 @@ object Extensions {
         val t0 = System.currentTimeMillis()
         val answers = ConcurrentHashMap<String, PlayAttempt.Ask>()
 
-        val found = HookDispatch.audioSource(asked) { (id, rt) ->
+        // Dolby selected in one of the asked sources (its playback quality setting says
+        // so): an Atmos answer then outranks a lossless one, whichever source gave it,
+        // and a lossless answer outranks the rest; Spotify is only the caller's fallback
+        // when none of them answer. Without a Dolby selection the order stands as it was.
+        val dolbySelected = asked.any { (id, _) ->
+            qualityLine(id, app.myspoti.extensions.SettingSection.PLAYBACK)?.let { line ->
+                val t = line.lowercase()
+                t.contains("dolby") || t.contains("atmos") || t.contains("ec-3")
+            } == true
+        }
+        fun isAtmosStream(s: AudioStream): Boolean {
+            val codec = s.codec.orEmpty()
+            val mime = s.mimeType.orEmpty()
+            val label = s.qualityLabel().orEmpty()
+            val src = s.source.orEmpty()
+            return codec.contains("joc", true) || codec.equals("ec-3", true) || mime.contains("joc", true) ||
+                label.contains("atmos", true) || label.contains("dolby", true) ||
+                src.contains("atmos", true) || src.contains("dolby", true)
+        }
+        fun isLosslessStream(s: AudioStream): Boolean {
+            if (isAtmosStream(s)) return false
+            // A manifest left here is a DASH FLAC one (the Atmos manifests ranked above).
+            if (s.manifest != null) return true
+            val texts = listOf(s.codec.orEmpty(), s.mimeType.orEmpty(), s.qualityLabel().orEmpty(), s.source.orEmpty())
+            return texts.any { t ->
+                val x = t.lowercase()
+                x.contains("flac") || x.contains("alac") || x.contains("wav") || x.contains("pcm") || x.contains("lossless")
+            }
+        }
+        val askOne: suspend (Pair<String, ExtensionRuntime>) -> AudioStream? = { (id, rt) ->
             val a = ask(id, rt, Hook.AUDIO_SOURCE, input, timeoutMs, AudioStream::parse)
             if (a.value?.let { !com.music.spotui.data.preferences.LosslessWifiPref.allows(it) } == true) {
                 answers[id] = PlayAttempt.Ask(id, Outcome.Skipped().key, a.ms, "lossless or unknown format outside Wi-Fi")
-                return@audioSource null
+                null
+            } else {
+                answers[id] = PlayAttempt.Ask(id, a.outcome.key, a.ms, detail = a.outcome.detail)
+                a.value
             }
-            answers[id] = PlayAttempt.Ask(id, a.outcome.key, a.ms, detail = a.outcome.detail)
-            a.value
+        }
+        val found = if (dolbySelected) {
+            HookDispatch.audioSourceByQuality(
+                asked,
+                rank = { s -> if (isAtmosStream(s)) 2 else if (isLosslessStream(s)) 1 else 0 },
+                topRank = 2,
+                // Long enough for a slower Atmos source to land, short enough that a
+                // lossless answer in hand is not held long: the tap pays at most this
+                // over the first answer, never a source's whole time limit.
+                graceMs = (timeoutMs / 5).coerceIn(1_500L, 4_000L),
+                ask = askOne,
+            )
+        } else {
+            HookDispatch.audioSource(asked, askOne)
         }
         val ms = System.currentTimeMillis() - t0
         // A source cut short because one above it answered was not needed.
         val all = skipped + asked.map { (id, _) -> answers[id] ?: PlayAttempt.Ask(id, Outcome.Skipped().key, ms, "not needed: another source answered first") }
         if (found == null) {
-            AppLog.d("audio: no extension had $label ($ms ms)"); if (only == null && !noIsrcCold) misses.record(track.id, ahead)
+            AppLog.d("audio: no extension had $label ($ms ms)")
+            // Only a clear "no" from every asked source is remembered: a timeout, a busy
+            // or set-aside source may answer the next ask, so skipping it for a minute
+            // would send a song that a source has to Spotify (or keep it there).
+            val clearNo = skipped.isEmpty() && asked.all { (id, _) ->
+                answers[id]?.outcome in setOf("not-found", "quality-unavailable")
+            }
+            if (only == null && !noIsrcCold && clearNo) misses.record(track.id, ahead)
             attempts.update(attempt) { it.copy(asked = all, fallback = "Spotify: no extension had it") }
             return null
         }

@@ -608,6 +608,21 @@ private fun PlaybackQualityBadge(
     }
     val codec = stream?.codec.orEmpty()
     val mime = stream?.mimeType.orEmpty()
+    // An Atmos stream is not "Lossless" — a DASH manifest alone would call every manifest
+    // stream lossless. JOC codecs carry Atmos only, "ec-3" is how an Atmos answer announces
+    // itself here, and a source may simply say Atmos in what it declared.
+    val isAtmos = codec.contains("joc", true) || codec.equals("ec-3", true) ||
+        mime.contains("joc", true) || sourceLabel.contains("atmos", true) ||
+        stream?.source?.contains("atmos", true) == true
+    if (isAtmos) {
+        QualityBadgeRow(
+            text = stringResource(R.string.player_badge_dolby_atmos),
+            iconPainter = painterResource(R.drawable.ic_bc_lossless),
+            animated = true,
+            modifier = clickableModifier,
+        )
+        return
+    }
     val isLossless = stream?.manifest != null ||
         codec.contains("flac", true) ||
         codec.contains("alac", true) ||

@@ -621,6 +621,7 @@
     <string name="settings_hide_podcasts_detail">Removes podcasts, shows and episodes from Home, Search and Your Library</string>
     <string name="player_badge_lossless">Lossless</string>
     <string name="player_badge_hi_res_lossless">Hi-Res Lossless</string>
+    <string name="player_badge_dolby_atmos">Dolby Atmos</string>
     <string name="player_badge_high_quality">High Quality</string>
     <string name="player_badge_upgrading">Upgrading quality…</string>
     <string name="player_badge_mixing">Mixing</string>

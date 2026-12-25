@@ -15,5 +15,5 @@ val gitCommit = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText.get().trim().ifEmpty { "unknown" }
 extra["reveraVersionName"] = providers.gradleProperty("appVersionName").orElse("1.2.0-beta2.1").get()
-extra["reveraVersionCode"] = providers.gradleProperty("appVersionCode").orElse("102007").get().toInt()
+extra["reveraVersionCode"] = providers.gradleProperty("appVersionCode").orElse("102008").get().toInt()
 extra["reveraGitCommit"] = gitCommit

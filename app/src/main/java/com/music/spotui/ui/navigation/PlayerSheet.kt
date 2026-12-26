@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.navigation.NavController
 import com.music.spotui.ui.screens.PlayerScreen
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 
 /**
@@ -100,11 +101,14 @@ fun PlayerOverlay(navController: NavController) {
         // Predictive back: the sheet follows the finger down; completing the gesture closes it
         // (the spring above takes over from where the finger left it), cancelling springs it
         // back open. The handler's coroutine is cancelled on cancel, hence NonCancellable.
-        androidx.activity.compose.PredictiveBackHandler(enabled = open, onBack = { PlayerSheet.close() }) { backProgress ->
+        androidx.activity.compose.PredictiveBackHandler(enabled = open) { backProgress ->
             try {
                 backProgress.collect { event ->
                     progress.snapTo((1f - event.progress).coerceIn(0f, 1f))
                 }
+                // The gesture completed (the flow ran out): close; the closing spring in
+                // LaunchedEffect takes over from where the finger left the sheet.
+                PlayerSheet.close()
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                     if (reduce) progress.snapTo(1f)

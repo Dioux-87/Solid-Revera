@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.music.spotui.ui.components.MiniPlayer
+import app.myspoti.engine.R
 
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
@@ -183,7 +185,8 @@ fun MainBottomNavigation(navController: NavHostController) {
                             items.forEach { item ->
                                 NavBarTab(
                                     iconRes = item.icon,
-                                    label = if (item.labelRes != 0) stringResource(item.labelRes) else item.label,
+                                    label = if (expressiveBar && item.route == Routes.Library.route) stringResource(R.string.nav_bar_library_short)
+                                        else if (item.labelRes != 0) stringResource(item.labelRes) else item.label,
                                     selected = tabs.selected == item.route,
                                     onClick = { tabs.open(item) },
                                     withPill = !expressiveBar,
@@ -374,8 +377,10 @@ private fun RowScope.NavBarTab(
             // the others are icon-only.
             if (selected) {
                 Row(
-                    Modifier.clip(CircleShape).background(scheme.secondaryContainer)
-                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                    // Unbounded: the pill may be wider than its tab's share (a long label);
+                    // clipped text was the bug ("La" of "La tua libreria").
+                    Modifier.wrapContentWidth(unbounded = true).clip(CircleShape).background(scheme.secondaryContainer)
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(

@@ -128,4 +128,5 @@
     <string name="ext_local_access_detail">Lets extensions connect to local addresses and VPN Fake-IP addresses, including devices on your home network. Domain permissions still apply.</string>
     <string name="ext_local_access_vpn_title">Only while VPN is active</string>
     <string name="ext_local_access_vpn_detail">Allow these addresses only when the current network uses a VPN. A VPN can still reach your local network.</string>
+    <string name="nav_bar_library_short">Library</string>
 </resources>

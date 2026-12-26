@@ -322,9 +322,7 @@ fun PlayerScreen(navController: NavController) {
     val canvasAllowed = energy.policy.allowCanvas && !com.music.spotui.data.DataSaver.active &&
             !(com.music.spotui.data.DataSaver.metered && com.music.spotui.data.preferences.isCanvasWifiOnly(context))
     val canvasUrl = (if (canvas.trackId == displayedTrackId) canvas.url else knownCanvas).takeIf {
-        // Expressive: the cover always shows in its tonal card (Echo's player has no Canvas
-        // takeover), so the clip never replaces it there.
-        canvasAllowed && displayedTrackId.isNotBlank() && !expressiveLook
+        canvasAllowed && displayedTrackId.isNotBlank()
     }
     // The cover stays until the Canvas has drawn its first frame: hiding it earlier showed
     // the bare background for a moment (a flash) between the cover and the clip.
@@ -1196,6 +1194,51 @@ fun LikeButton(liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch:
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/**
+ * The quality badge for the Expressive player, as (text, shows the lossless glyph): the same
+ * classification the immersive player's badge makes (Atmos from the declared fields or the
+ * decoded format, Lossless/Hi-Res, High Quality), null when there is nothing worth badging
+ * (the source chip beside it already names the source).
+ */
+@Composable
+private fun expressiveQualityBadge(sourceLabel: String): Pair<String, Boolean>? {
+    if (SongPlayer.routing) return stringResource(R.string.player_badge_upgrading) to true
+    val localTrack = if (LocalPlayer.active.value) LocalPlayer.current() else null
+    // A download's metadata should not be mistaken for a live stream badge.
+    if (localTrack?.uri?.scheme == "file" && sourceLabel.isNotBlank()) return null
+    val answers = com.music.spotui.extensions.ExtensionAudio.answers.intValue
+    val stream = remember(localTrack, answers) {
+        localTrack?.uri?.takeIf { it.scheme == com.music.spotui.extensions.ExtensionAudio.SCHEME }
+            ?.lastPathSegment?.let(com.music.spotui.extensions.ExtensionAudio::streamOf)
+    }
+    val codec = stream?.codec.orEmpty()
+    val mime = stream?.mimeType.orEmpty()
+    val format = if (localTrack != null) LocalPlayer.audioFormat() else null
+    val formatMime = format?.sampleMimeType.orEmpty()
+    val formatCodecs = format?.codecs.orEmpty()
+    val isAtmos = codec.contains("joc", true) || codec.equals("ec-3", true) ||
+        mime.contains("joc", true) || formatMime.contains("joc", true) ||
+        formatCodecs.contains("joc", true) || formatCodecs.equals("ec-3", true) ||
+        sourceLabel.contains("atmos", true) ||
+        stream?.source?.contains("atmos", true) == true
+    if (isAtmos) return stringResource(R.string.player_badge_dolby_atmos) to true
+    val isLossless = stream?.manifest != null ||
+        codec.contains("flac", true) || codec.contains("alac", true) || codec.contains("wav", true) ||
+        mime.contains("flac", true) || mime.contains("alac", true) ||
+        sourceLabel.contains("flac", true) || sourceLabel.contains("alac", true) ||
+        sourceLabel.contains("lossless", true)
+    if (isLossless) {
+        val isHiRes = (stream?.bitDepth ?: 0) > 16 || (stream?.sampleRate ?: 0) > 48_000 ||
+            sourceLabel.contains("24-bit", true) || sourceLabel.contains("96 kHz", true) ||
+            sourceLabel.contains("192 kHz", true) || sourceLabel.contains("88.2 kHz", true)
+        return stringResource(if (isHiRes) R.string.player_badge_hi_res_lossless else R.string.player_badge_lossless) to true
+    }
+    if (sourceLabel.contains("320", true) || sourceLabel.contains("256", true)) {
+        return stringResource(R.string.player_badge_high_quality) to false
+    }
+    return null
+}
+
 @Composable
 fun PlayerInfo(
     songTitle: String,
@@ -1284,7 +1327,8 @@ fun PlayerInfo(
             // source line gives in the other looks, which the chip replaces there.
             if (expressiveLook && !adPlaying) {
                 val source = com.music.spotui.ui.components.playingSourceLabel()
-                if (source.isNotBlank() && com.music.spotui.data.preferences.PlayerSourceLinePref.shown) {
+                val badge = expressiveQualityBadge(source)
+                if ((source.isNotBlank() || badge != null) && com.music.spotui.data.preferences.PlayerSourceLinePref.shown) {
                     var quality by remember { mutableStateOf(false) }
                     var nerd by remember { mutableStateOf(false) }
                     if (quality) com.music.spotui.ui.components.QualitySheet { quality = false }
@@ -1301,6 +1345,33 @@ fun PlayerInfo(
                             ) { quality = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
+                        // The quality badge (Atmos/Lossless/Hi-Res) as a filled tonal pill
+                        // inside the outlined source chip; both open the same sheets.
+                        if (badge != null) {
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (badge.second) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_bc_lossless),
+                                        contentDescription = null,
+                                        tint = scheme.onSecondaryContainer,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                }
+                                Text(
+                                    text = badge.first,
+                                    color = scheme.onSecondaryContainer,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         Text(
                             text = source,
                             color = scheme.onSurface,

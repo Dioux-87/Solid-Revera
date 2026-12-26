@@ -228,7 +228,6 @@ fun MiniPlayer() {
     // opens on it directly instead of showing the cover first.
     val energy by app.myspoti.power.EnergySettings.state.collectAsStateWithLifecycle()
     LaunchedEffect(np.uri, energy.policy.allowCanvas, com.music.spotui.data.DataSaver.active) {
-        if (expressiveMini) return@LaunchedEffect
         val id = np.uri.removePrefix("spotify:track:").takeIf { np.uri.startsWith("spotify:track:") } ?: return@LaunchedEffect
         if (!energy.policy.allowCanvas || com.music.spotui.data.DataSaver.active) return@LaunchedEffect
         val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -241,7 +240,6 @@ fun MiniPlayer() {
     // cover (on storage, not in memory), its colour, and its Canvas (the address always, the clip
     // itself on storage over Wi-Fi only). After the current song's own loads.
     LaunchedEffect(np.next?.spotifyTrackId, energy.policy.allowCanvas, com.music.spotui.data.DataSaver.active) {
-        if (expressiveMini) return@LaunchedEffect
         val next = np.next ?: return@LaunchedEffect
         kotlinx.coroutines.delay(2_500)
         if (next.coverUri.isNotBlank()) {

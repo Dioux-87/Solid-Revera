@@ -116,6 +116,9 @@ fun SpotuiTheme(
         colorScheme = visualScheme,
         typography = if (expressive) ExpressiveTypography else Typography,
         shapes = if (expressive) ExpressiveShapes else androidx.compose.material3.Shapes(),
+        // The Expressive motion scheme: Material components (dialogs, sheets, menus) on springs.
+        motionScheme = if (expressive) androidx.compose.material3.MotionScheme.expressive()
+            else androidx.compose.material3.MotionScheme.standard(),
     ) {
         // Bare Text() uses LocalTextStyle, which MaterialTheme does NOT derive
         // from the typography — so provide Montserrat as the global default so

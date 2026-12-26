@@ -75,6 +75,8 @@ fun PlayerOverlay(navController: NavController) {
     val settled = remember { mutableStateOf(false) }
     // "Remove animations": the player is there, or gone, at once.
     val reduce = com.music.spotui.ui.look.rememberReduceMotion()
+    // The Expressive look: the sheet travels on springs, and the back gesture drives it by hand.
+    val expressive = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     // The page under the player gives up the keyboard's focus: a search field kept it, and its
     // cursor handle, drawn by the system in a window of its own, stayed over the player.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -85,16 +87,35 @@ fun PlayerOverlay(navController: NavController) {
             settled.value = false
             // Two frames for the player's first composition and layout before the clock runs.
             if (progress.value == 0f) { withFrameNanos { }; withFrameNanos { } }
-            if (reduce) progress.snapTo(1f) else progress.animateTo(1f, tween(OPEN_MS, easing = Decelerate))
+            if (reduce) progress.snapTo(1f) else if (expressive) progress.animateTo(1f, com.music.spotui.ui.theme.ExpressiveMotion.sheetOpen()) else progress.animateTo(1f, tween(OPEN_MS, easing = Decelerate))
             settled.value = true
         } else if (shown) {
             settled.value = false
-            if (reduce) progress.snapTo(0f) else progress.animateTo(0f, tween(CLOSE_MS, easing = CloseEasing))
+            if (reduce) progress.snapTo(0f) else if (expressive) progress.animateTo(0f, com.music.spotui.ui.theme.ExpressiveMotion.sheetClose()) else progress.animateTo(0f, tween(CLOSE_MS, easing = CloseEasing))
             shown = false
         }
     }
     if (!shown) return
-    BackHandler(enabled = open) { PlayerSheet.close() }
+    if (expressive) {
+        // Predictive back: the sheet follows the finger down; completing the gesture closes it
+        // (the spring above takes over from where the finger left it), cancelling springs it
+        // back open. The handler's coroutine is cancelled on cancel, hence NonCancellable.
+        androidx.activity.compose.PredictiveBackHandler(enabled = open, onBack = { PlayerSheet.close() }) { backProgress ->
+            try {
+                backProgress.collect { event ->
+                    progress.snapTo((1f - event.progress).coerceIn(0f, 1f))
+                }
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    if (reduce) progress.snapTo(1f)
+                    else progress.animateTo(1f, com.music.spotui.ui.theme.ExpressiveMotion.sheetOpen())
+                }
+                throw e
+            }
+        }
+    } else {
+        BackHandler(enabled = open) { PlayerSheet.close() }
+    }
     var heightPx by remember { mutableIntStateOf(0) }
     val reveal = remember { { ((progress.value - 0.25f) / 0.6f).coerceIn(0f, 1f) } }
     Box(

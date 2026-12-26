@@ -58,6 +58,7 @@ fun MyNavHost(
     // The look (Settings > Display) is read through State objects: the graph builder and the
     // transitions keep the same lambdas, so a switch never rebuilds the graph (or the back stack).
     val immersiveState = androidx.compose.runtime.rememberUpdatedState(isImmersive())
+    val expressiveState = androidx.compose.runtime.rememberUpdatedState(isExpressive())
     val reduceState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.ui.look.rememberReduceMotion())
 
     com.music.spotui.ui.components.ArtistChooserHost()
@@ -69,10 +70,12 @@ fun MyNavHost(
         // from the bottom (see navEnter). The fades put a page in an offscreen layer for
         // their 0.1-0.2 s: the owner's call, a page change read as a hard block without them.
         // The Immersive look pushes pages like a navigation stack (ImmersiveMotion.Pages).
-        enterTransition = { if (immersiveState.value) IPages.enter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navEnter(initialState, targetState) },
-        exitTransition = { if (immersiveState.value) IPages.exit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navExit(initialState, targetState) },
-        popEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navPopEnter(initialState, targetState) },
-        popExitTransition = { if (immersiveState.value) IPages.popExit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navPopExit(initialState, targetState) },
+        enterTransition = { if (immersiveState.value) IPages.enter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else if (expressiveState.value) expressiveEnter(initialState, targetState) else navEnter(initialState, targetState) },
+        exitTransition = { if (immersiveState.value) IPages.exit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else if (expressiveState.value) expressiveExit(initialState, targetState) else navExit(initialState, targetState) },
+        popEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else if (expressiveState.value) expressivePopEnter(initialState, targetState) else navPopEnter(initialState, targetState) },
+        popExitTransition = { if (immersiveState.value) IPages.popExit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else if (expressiveState.value) expressivePopExit(initialState, targetState) else navPopExit(initialState, targetState) },
+        // Predictive back (the Expressive look springs its pages; the others keep their pop pair).
+        predictivePopEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else if (expressiveState.value) expressivePopEnter(initialState, targetState) else navPopEnter(initialState, targetState) },
     ){
         page(Routes.Home.route){
             if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController) else HomeScreen(navHostController)
@@ -362,6 +365,36 @@ private fun navPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTran
     else -> pageOut(toLeft = false)
 }
 
+// The Expressive look (Settings > Display): pages travel on springs — the incoming page slides
+// in full-width, the outgoing one a third, both fully damped (ExpressiveMotion); tabs cross-fade
+// as everywhere; the queue sheet rises on the same spring. Predictive back reuses the pop pair,
+// so the page follows the finger and springs home if the gesture is cancelled.
+private fun expressiveEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> fadeIn(tween(TAB_MS, easing = Decelerate))
+    to.isSheet() -> slideInVertically(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { it }
+    else -> slideInHorizontally(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { it } +
+        fadeIn(tween(180, easing = Decelerate))
+}
+
+private fun expressiveExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> ExitTransition.None
+    to.isSheet() -> fadeOut(tween(durationMillis = 1, delayMillis = SHEET_IN_MS))
+    else -> slideOutHorizontally(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { -it / 3 }
+}
+
+private fun expressivePopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> fadeIn(tween(TAB_MS, easing = Decelerate))
+    from.isSheet() -> EnterTransition.None
+    else -> slideInHorizontally(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { -it / 3 } +
+        fadeIn(tween(180, easing = Decelerate))
+}
+
+private fun expressivePopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> ExitTransition.None
+    from.isSheet() -> slideOutVertically(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { it }
+    else -> slideOutHorizontally(com.music.spotui.ui.theme.ExpressiveMotion.pageSlide()) { it }
+}
+
 /** A destination on an opaque background, so sliding pages never show through each other. */
 private fun NavGraphBuilder.page(
     route: String,
@@ -435,3 +468,8 @@ val LocalPageSettled = androidx.compose.runtime.staticCompositionLocalOf<android
 @Composable
 internal fun isImmersive(): Boolean =
     com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.IMMERSIVE
+
+/** The Expressive look is on (Settings > Display): springs and predictive back, see the transitions below. */
+@Composable
+internal fun isExpressive(): Boolean =
+    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE

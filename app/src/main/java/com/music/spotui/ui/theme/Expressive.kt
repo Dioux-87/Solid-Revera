@@ -84,3 +84,39 @@ val ExpressiveTypography = Typography(
     labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
     labelSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
 )
+
+/**
+ * The Expressive look's springs (Settings > Display): fast and fully damped — things arrive
+ * quickly and settle without overshoot, the Material 3 Expressive motion character (the
+ * "fluid physics", but disciplined). Reduced motion snaps instead, as everywhere in the app.
+ */
+object ExpressiveMotion {
+    /** Page slides in the nav host (push and pop). */
+    fun pageSlide(): androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
+        androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1),
+        )
+
+    /** The player sheet opening (and springing back after a cancelled back gesture). */
+    fun sheetOpen(): androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 240f,
+        )
+
+    /** The player sheet closing. */
+    fun sheetClose(): androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 320f,
+        )
+
+    /** The bottom bar's pill travelling between tabs. */
+    fun pill(): androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 380f,
+        )
+}

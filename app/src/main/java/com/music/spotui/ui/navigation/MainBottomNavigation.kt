@@ -21,7 +21,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -145,19 +154,43 @@ fun MainBottomNavigation(navController: NavHostController) {
                     // Official bar proportions: a 58 dp strip (the gesture inset is added by
                     // navigationBarsPadding above), equal shares edge to edge, so the
                     // tabs spread over the full width instead of clustering in the middle.
-                    Row(
-                        modifier = Modifier
+                    // In the Expressive look one pill behind the row slides between the tabs
+                    // on a spring (SlidingPill); the tabs then only report their slot height.
+                    val expressiveBar = expressiveLook()
+                    val items = TabItems
+                    var barWidthPx by remember { mutableIntStateOf(0) }
+                    var barTopPx by remember { mutableFloatStateOf(0f) }
+                    var slotTopPx by remember { mutableFloatStateOf(0f) }
+                    Box(
+                        Modifier
                             .fillMaxWidth()
-                            .height(NavBarHeight),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .height(NavBarHeight)
+                            .onSizeChanged { barWidthPx = it.width }
+                            .then(if (expressiveBar) Modifier.onGloballyPositioned { barTopPx = it.positionInWindow().y } else Modifier),
                     ) {
-                        TabItems.forEach { item ->
-                            NavBarTab(
-                                iconRes = item.icon,
-                                label = if (item.labelRes != 0) stringResource(item.labelRes) else item.label,
-                                selected = tabs.selected == item.route,
-                                onClick = { tabs.open(item) },
+                        if (expressiveBar) {
+                            SlidingPill(
+                                tabCount = items.size,
+                                selectedIndex = items.indexOfFirst { it.route == tabs.selected }.coerceAtLeast(0),
+                                barWidthPx = barWidthPx,
+                                topPx = slotTopPx - barTopPx,
+                                measured = barWidthPx > 0 && slotTopPx > 0f && barTopPx > 0f,
                             )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items.forEach { item ->
+                                NavBarTab(
+                                    iconRes = item.icon,
+                                    label = if (item.labelRes != 0) stringResource(item.labelRes) else item.label,
+                                    selected = tabs.selected == item.route,
+                                    onClick = { tabs.open(item) },
+                                    withPill = !expressiveBar,
+                                    onSlotTop = if (expressiveBar) ({ y -> slotTopPx = y }) else null,
+                                )
+                            }
                         }
                     }
                     }
@@ -260,6 +293,39 @@ fun MainNavigationRail(navController: NavHostController) {
 private fun expressiveLook(): Boolean =
     com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
 
+/**
+ * The Expressive bar's indicator: one 64x32 pill that springs between the tabs, centred on
+ * each tab's share, at the icon slot's height ([topPx], reported by the tabs in window
+ * coordinates minus the bar's own). Drawn behind the tab row; the first placement snaps, the
+ * travel springs (ExpressiveMotion.pill).
+ */
+@Composable
+private fun SlidingPill(tabCount: Int, selectedIndex: Int, barWidthPx: Int, topPx: Float, measured: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val pillX = remember { Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pillWidthPx = with(density) { 64.dp.toPx() }
+    LaunchedEffect(selectedIndex, barWidthPx) {
+        if (barWidthPx <= 0) return@LaunchedEffect
+        val share = barWidthPx.toFloat() / tabCount
+        val target = share * selectedIndex + (share - pillWidthPx) / 2f
+        if (!placed) {
+            pillX.snapTo(target)
+            placed = true
+        } else {
+            pillX.animateTo(target, com.music.spotui.ui.theme.ExpressiveMotion.pill())
+        }
+    }
+    if (!measured || !placed) return
+    Box(
+        Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(pillX.value.toInt(), topPx.toInt()) }
+            .size(width = 64.dp, height = 32.dp)
+            .background(scheme.secondaryContainer, RoundedCornerShape(50)),
+    )
+}
+
 // Official app metrics. Material3's NavigationBarItem measures its icon slot at a
 // fixed 24 dp, so a 28 dp Icon there was clipped back down: the bar is drawn by hand.
 private val NavBarHeight = 58.dp
@@ -275,6 +341,10 @@ private fun RowScope.NavBarTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    // The Expressive look only: draw this tab's own pill (the rail), or leave it to the
+    // bar's sliding pill and report the slot's top instead (the bottom bar).
+    withPill: Boolean = true,
+    onSlotTop: ((Float) -> Unit)? = null,
 ) {
     // Spotify's idle grey, lighter than Color.Gray which read as "disabled". In the Expressive
     // look: Material's bar — a tonal pill behind the selected icon, onSecondaryContainer on it,
@@ -308,9 +378,10 @@ private fun RowScope.NavBarTab(
                 // Material's active indicator: a 64x32 pill centred on the icon slot.
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(width = 64.dp, height = 32.dp),
+                    modifier = Modifier.size(width = 64.dp, height = 32.dp)
+                        .then(if (onSlotTop != null) Modifier.onGloballyPositioned { onSlotTop(it.positionInWindow().y) } else Modifier),
                 ) {
-                    if (selected) {
+                    if (withPill && selected) {
                         Box(
                             Modifier
                                 .size(width = 64.dp, height = 32.dp)

@@ -365,7 +365,7 @@ fun MiniPlayer() {
                             }
                             if (page == 1 && !songPlayingState) {
                                 Icon(
-                                    imageVector = PlayArrow,
+                                    imageVector = Icons.Filled.PlayArrow,
                                     contentDescription = stringResource(R.string.content_description_play_button),
                                     tint = Color.White,
                                     modifier = Modifier.size(26.dp),
@@ -466,7 +466,7 @@ fun MiniPlayer() {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Close,
+                        imageVector = Icons.Filled.Close,
                         contentDescription = null,
                         tint = scheme.onSurface,
                         modifier = Modifier.size(22.dp),

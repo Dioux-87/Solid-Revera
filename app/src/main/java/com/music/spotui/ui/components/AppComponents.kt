@@ -24,6 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -181,6 +185,10 @@ fun MiniPlayer() {
     val liked = com.music.spotui.radio.RadioPlayer.likedOr(vm.likeState.value)
     val np by SongPlayer.nowPlaying
     val context = LocalContext.current
+    // Expressive: Echo's pill mini player (round cover with a progress ring and play/pause on
+    // the cover, heart and close in tonal circles) over a tonal surface.
+    val expressiveMini = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     // A29: where the sound goes when it is not this phone's speaker. rememberAudioRoute
     // follows devices coming and going, so plugging a headset or getting in the car
     // updates the label without the screen reopening.
@@ -220,6 +228,7 @@ fun MiniPlayer() {
     // opens on it directly instead of showing the cover first.
     val energy by app.myspoti.power.EnergySettings.state.collectAsStateWithLifecycle()
     LaunchedEffect(np.uri, energy.policy.allowCanvas, com.music.spotui.data.DataSaver.active) {
+        if (expressiveMini) return@LaunchedEffect
         val id = np.uri.removePrefix("spotify:track:").takeIf { np.uri.startsWith("spotify:track:") } ?: return@LaunchedEffect
         if (!energy.policy.allowCanvas || com.music.spotui.data.DataSaver.active) return@LaunchedEffect
         val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -232,6 +241,7 @@ fun MiniPlayer() {
     // cover (on storage, not in memory), its colour, and its Canvas (the address always, the clip
     // itself on storage over Wi-Fi only). After the current song's own loads.
     LaunchedEffect(np.next?.spotifyTrackId, energy.policy.allowCanvas, com.music.spotui.data.DataSaver.active) {
+        if (expressiveMini) return@LaunchedEffect
         val next = np.next ?: return@LaunchedEffect
         kotlinx.coroutines.delay(2_500)
         if (next.coverUri.isNotBlank()) {
@@ -269,17 +279,23 @@ fun MiniPlayer() {
         modifier = Modifier.pressable(0.96f) { com.music.spotui.ui.navigation.PlayerSheet.show() }
             // Where the full player rises from and sinks back to.
             .onGloballyPositioned { com.music.spotui.ui.navigation.PlayerSheet.miniTop = it.boundsInWindow().top }
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .padding(horizontal = if (expressiveMini) 16.dp else 8.dp)
+            .clip(if (expressiveMini) RoundedCornerShape(50) else RoundedCornerShape(8.dp))
             // Drawn: the colour follows a crossfade frame by frame without recomposing the card.
-            .drawBehind { drawRect(blend?.let { androidx.compose.ui.graphics.lerp(outgoingTint, animatedTint, it.progress()) } ?: animatedTint) }
+            // Expressive: the tonal pill surface instead of the cover tint.
+            .drawBehind {
+                drawRect(
+                    if (expressiveMini) scheme.surfaceContainer
+                    else blend?.let { androidx.compose.ui.graphics.lerp(outgoingTint, animatedTint, it.progress()) } ?: animatedTint,
+                )
+            }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
-                .padding(start = 8.dp, end = 3.dp)
+                .height(if (expressiveMini) 64.dp else 54.dp)
+                .padding(start = if (expressiveMini) 10.dp else 8.dp, end = if (expressiveMini) 10.dp else 3.dp)
         ) {
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pager,
@@ -301,6 +317,62 @@ fun MiniPlayer() {
                     label = "miniSong",
                 ) { m ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    if (expressiveMini) {
+                        // Echo's round cover: a progress ring around it, play/pause on it.
+                        Box(
+                            Modifier.size(52.dp)
+                                .then(
+                                    if (page == 1) Modifier.clickable {
+                                        if (songPlayingState) {
+                                            SongPlayer.pause()
+                                            vm.updateSongState(songCoverUri, songTitle, songSinger, false, songId, vm.currentSongIndex.value, vm.currentSongAlbum.value)
+                                        } else {
+                                            SongPlayer.play()
+                                            vm.updateSongState(songCoverUri, songTitle, songSinger, true, songId, vm.currentSongIndex.value, vm.currentSongAlbum.value)
+                                        }
+                                    } else Modifier,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (page == 1) {
+                                androidx.compose.foundation.Canvas(Modifier.size(52.dp)) {
+                                    frame.value
+                                    val dur = SongPlayer.getDuration().toFloat()
+                                    val p = if (dur > 0f) (SongPlayer.getCurrentPosition() / dur).coerceIn(0f, 1f) else 0f
+                                    drawArc(
+                                        color = scheme.onSurface.copy(alpha = 0.18f),
+                                        startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
+                                    )
+                                    drawArc(
+                                        color = scheme.primary,
+                                        startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                                    )
+                                }
+                            }
+                            Box(Modifier.size(44.dp).clip(CircleShape)) {
+                                GlideImage(
+                                    modifier = Modifier.size(44.dp),
+                                    model = m.cover,
+                                    contentScale = ContentScale.Crop,
+                                    failure = placeholder(R.drawable.placeholder),
+                                    loading = placeholder(R.drawable.placeholder),
+                                    contentDescription = ""
+                                )
+                                // The outgoing cover dissolving into this one, laid over it.
+                                if (page == 1) SongBlendCover(blend, Modifier.size(44.dp).clip(CircleShape))
+                            }
+                            if (page == 1 && !songPlayingState) {
+                                Icon(
+                                    imageVector = PlayArrow,
+                                    contentDescription = stringResource(R.string.content_description_play_button),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                        }
+                    } else {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))) {
                         GlideImage(
                             modifier = Modifier.size(40.dp),
@@ -313,19 +385,20 @@ fun MiniPlayer() {
                         // The outgoing cover dissolving into this one, laid over it.
                         if (page == 1) SongBlendCover(blend, Modifier.size(40.dp))
                     }
+                    }
                     val remote = SongPlayer.activeDevice.value
                     Column(modifier = Modifier.padding(start = 12.dp, end = 8.dp)
                         .graphicsLayer { alpha = if (page == 1) blend?.wordsAlpha() ?: 1f else 1f }) {
                         if (remote == null) {
                             Text(
-                                text = if (adPlaying) stringResource(R.string.ad_playing) else (m.title), color = Color.White, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                text = if (adPlaying) stringResource(R.string.ad_playing) else (m.title), color = if (expressiveMini) scheme.onSurface else Color.White, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 // Once per song then rests: the mini player is always on screen.
                                 modifier = Modifier.titleMarquee(iterations = 1),
                             )
                             if (!adPlaying) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 // The artist yields the width: the output's name stays whole.
                                 Text(
-                                    text = m.singer, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 15.sp,
+                                    text = m.singer, color = if (expressiveMini) scheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 15.sp,
                                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false).titleMarquee(iterations = 1),
                                 )
@@ -376,6 +449,30 @@ fun MiniPlayer() {
                 }
                 }
             }
+            if (expressiveMini) {
+                // Echo: like and close in tonal circles; play/pause lives on the cover.
+                if (SongPlayer.canLike) {
+                    Box(
+                        Modifier.size(42.dp).clip(CircleShape).background(scheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.music.spotui.ui.screens.AddButton(song = { com.music.spotui.ui.screens.nowPlayingSong(vm) }, liked = liked, size = 24.dp, touch = 42.dp, heart = true) { vm.updateLikeState(!(com.music.spotui.radio.RadioPlayer.current() != null && liked)) }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)
+                        .clickable(onClickLabel = stringResource(android.R.string.cancel)) { com.music.spotui.di.SongPlayer.dismissPlayer() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Close,
+                        contentDescription = null,
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
             Icon(
                 painter = painterResource(id = if (SongPlayer.activeDevice.value != null) R.drawable.ic_devices else R.drawable.ic_devices),
                 tint = if (SongPlayer.activeDevice.value != null) com.music.spotui.ui.theme.AppAccent else Color.White.copy(alpha = 0.8f),
@@ -407,13 +504,14 @@ fun MiniPlayer() {
                     .size(26.dp)
                     
             )
+            }
         }
         // Thin progress line at the bottom of the card.
         // Drawn every frame from the engine clock: smooth at the display refresh rate.
         androidx.compose.foundation.Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
+                .padding(horizontal = if (expressiveMini) 24.dp else 8.dp)
                 .height(2.dp)
                 .clip(RoundedCornerShape(1.dp))
                 // Its own layer: a tick re-records these two rectangles, not the whole card.
@@ -423,8 +521,8 @@ fun MiniPlayer() {
             val o = blend?.takeIf { it.outgoingWords }
             val dur = (o?.song?.durationMs ?: SongPlayer.getDuration()).toFloat()
             val p = if (dur > 0f) ((o?.positionMs() ?: SongPlayer.getCurrentPosition()) / dur).coerceIn(0f, 1f) else 0f
-            drawRect(Color.White.copy(alpha = 0.25f))
-            drawRect(Color.White, size = size.copy(width = size.width * p))
+            drawRect(if (expressiveMini) scheme.onSurface.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.25f))
+            drawRect(if (expressiveMini) scheme.primary else Color.White, size = size.copy(width = size.width * p))
         }
     }
 }

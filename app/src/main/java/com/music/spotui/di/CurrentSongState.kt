@@ -64,7 +64,26 @@ class CurrentSongState constructor() {
      *  metadata — used to reflect the web player's real state (e.g. after the
      *  system notification's pause button) back into the in-app UI. */
     fun updatePlayingState(playing: Boolean) {
+        // Dismissed from the mini player: the engine's paused echo must not resurrect it.
+        if (dismissedSongId >= 0 && _title.value.isBlank() && !playing) return
+        if (playing) dismissedSongId = -1
         _playingState.value = playing
+    }
+
+    /** The song the user dismissed (the Expressive mini player's close): its paused echoes are ignored. */
+    private var dismissedSongId = -1
+
+    /** Stops showing the current song in the mini player (the playback pause is the caller's job). */
+    fun dismissCurrent() {
+        dismissedSongId = _songId.value
+        _coverUri.value = ""
+        _title.value = ""
+        _album.value = ""
+        _singer.value = ""
+        _playingState.value = false
+        _songIndex.value = 0
+        _songId.value = 0
+        likeState.value = false
     }
 
     fun updateLikeState(newLikeState : Boolean){
@@ -72,6 +91,10 @@ class CurrentSongState constructor() {
     }
 
     fun updateSongState(coverUri: String, title: String, singer: String, playingState: Boolean, songId : Int, songIndex : Int, album : String) {
+        // A dismissed song stays dismissed while the engine only echoes it paused; playing it
+        // again (or any other song) clears the dismissal.
+        if (dismissedSongId >= 0 && songId == dismissedSongId && !playingState && title.isNotBlank()) return
+        if (playingState || songId != dismissedSongId) dismissedSongId = -1
         _coverUri.value = coverUri
         _title.value = title
         _album.value = album

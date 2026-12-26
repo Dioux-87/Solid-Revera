@@ -36,7 +36,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,7 +118,9 @@ fun MainBottomNavigation(navController: NavHostController) {
                     // Settings, Display: the fade over the list (the default), or solid black (from #15).
                     // The Expressive look wears Material's solid tonal surface instead.
                     .then(
-                        if (expressiveLook()) Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
+                        // Expressive: no full-width surface — the mini player and the tab bar
+                        // float as their own pills over the content.
+                        if (expressiveLook()) Modifier
                         else if (com.music.spotui.data.preferences.SolidNavBar.on) Modifier.background(AppShade)
                         // Like the official bar: clear above the mini player, near-opaque by the tab icons,
                         // so covers scrolling underneath never compete with the labels.
@@ -129,7 +133,10 @@ fun MainBottomNavigation(navController: NavHostController) {
                     )
             ) {
 
-                Column(modifier = Modifier.navigationBarsPadding()) {
+                Column(
+                    modifier = Modifier.navigationBarsPadding()
+                        .then(if (expressiveLook()) Modifier.padding(bottom = 12.dp) else Modifier),
+                ) {
 
                     AnimatedVisibility(
                         visible = hasTrack,
@@ -148,36 +155,27 @@ fun MainBottomNavigation(navController: NavHostController) {
 
 
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(if (expressiveLook()) 10.dp else 4.dp))
                     val tabs = rememberTabNavigation(navController)
                     // Large windows and a phone on its side: the tabs are in the rail at the side (MainNavigationRail).
                     if (!com.music.spotui.ui.components.windowSize().navigationRail) {
                     // Official bar proportions: a 58 dp strip (the gesture inset is added by
                     // navigationBarsPadding above), equal shares edge to edge, so the
                     // tabs spread over the full width instead of clustering in the middle.
-                    // In the Expressive look one pill behind the row slides between the tabs
-                    // on a spring (SlidingPill); the tabs then only report their slot height.
+                    // Expressive: the bar is a floating pill (Echo Fluid) floating over the
+                    // content; its tabs are wide pills when selected, icon-only otherwise.
                     val expressiveBar = expressiveLook()
                     val items = TabItems
-                    var barWidthPx by remember { mutableIntStateOf(0) }
-                    var barTopPx by remember { mutableFloatStateOf(0f) }
-                    var slotTopPx by remember { mutableFloatStateOf(0f) }
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(NavBarHeight)
-                            .onSizeChanged { barWidthPx = it.width }
-                            .then(if (expressiveBar) Modifier.onGloballyPositioned { barTopPx = it.positionInWindow().y } else Modifier),
+                            .then(
+                                if (expressiveBar) Modifier.padding(horizontal = 16.dp).height(66.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                else Modifier.height(NavBarHeight),
+                            ),
                     ) {
-                        if (expressiveBar) {
-                            SlidingPill(
-                                tabCount = items.size,
-                                selectedIndex = items.indexOfFirst { it.route == tabs.selected }.coerceAtLeast(0),
-                                barWidthPx = barWidthPx,
-                                topPx = slotTopPx - barTopPx,
-                                measured = barWidthPx > 0 && slotTopPx > 0f && barTopPx > 0f,
-                            )
-                        }
                         Row(
                             modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +187,7 @@ fun MainBottomNavigation(navController: NavHostController) {
                                     selected = tabs.selected == item.route,
                                     onClick = { tabs.open(item) },
                                     withPill = !expressiveBar,
-                                    onSlotTop = if (expressiveBar) ({ y -> slotTopPx = y }) else null,
+                                    onSlotTop = null,
                                 )
                             }
                         }
@@ -371,6 +369,40 @@ private fun RowScope.NavBarTab(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        if (expressive && !withPill) {
+            // Echo Fluid's bottom bar: the selected tab is a wide pill with icon + label,
+            // the others are icon-only.
+            if (selected) {
+                Row(
+                    Modifier.clip(CircleShape).background(scheme.secondaryContainer)
+                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = null,
+                        tint = scheme.onSecondaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = label,
+                        color = scheme.onSecondaryContainer,
+                        fontSize = 15.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        } else {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -418,6 +450,7 @@ private fun RowScope.NavBarTab(
                 // Four tabs: a long label (Bibliothèque, with large text) shrinks a little instead of being cut.
                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
             )
+        }
         }
     }
 }

@@ -322,7 +322,9 @@ fun PlayerScreen(navController: NavController) {
     val canvasAllowed = energy.policy.allowCanvas && !com.music.spotui.data.DataSaver.active &&
             !(com.music.spotui.data.DataSaver.metered && com.music.spotui.data.preferences.isCanvasWifiOnly(context))
     val canvasUrl = (if (canvas.trackId == displayedTrackId) canvas.url else knownCanvas).takeIf {
-        canvasAllowed && displayedTrackId.isNotBlank()
+        // Expressive: the cover always shows in its tonal card (Echo's player has no Canvas
+        // takeover), so the clip never replaces it there.
+        canvasAllowed && displayedTrackId.isNotBlank() && !expressiveLook
     }
     // The cover stays until the Canvas has drawn its first frame: hiding it earlier showed
     // the bare background for a moment (a flash) between the cover and the clip.

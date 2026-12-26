@@ -2923,6 +2923,12 @@ object SongPlayer {
 
     fun stop() = pause()
 
+    /** The mini player's close (Expressive look): pause and stop showing the song there. */
+    fun dismissPlayer() {
+        boundState?.dismissCurrent()
+        pause()
+    }
+
     /**
      * Next, from any control: the player, the mini player, the notification, headphones, the car,
      * the widget. The song it lands on is shown at once ([showSkipTarget]) and stays shown until the

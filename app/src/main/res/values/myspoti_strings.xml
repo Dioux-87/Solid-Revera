@@ -327,6 +327,8 @@
     <string name="look_classic_detail">Dark player tinted by the cover, round play button</string>
     <string name="look_immersive">Immersive</string>
     <string name="look_immersive_detail">Big artwork, album colours, animated lyrics</string>
+    <string name="look_expressive">Expressive</string>
+    <string name="look_expressive_detail">Material You colours from your wallpaper, big rounded shapes</string>
     <string name="setup_look_preview">Preview of the %1$s look</string>
     <string name="setup_look_tap_hint">Tap the preview to pause it, swipe to switch</string>
     <string name="setup_look_still_hint">Animations are off on this phone: three still frames</string>

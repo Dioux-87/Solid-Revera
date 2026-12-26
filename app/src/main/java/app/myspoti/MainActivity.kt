@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
                         // onboarding, whose look step asked it already (LookPref.offered, read live).
                         if (com.music.spotui.ui.screens.Onboarding.lookOfferShown(
                                 entry, showLook, showingLogin, inPip, com.music.spotui.data.preferences.LookPref.offered, tv)) {
-                            if (com.music.spotui.data.preferences.LookPref.look == com.music.spotui.data.preferences.Look.IMMERSIVE) {
+                            if (com.music.spotui.data.preferences.LookPref.look != com.music.spotui.data.preferences.Look.CLASSIC) {
                                 androidx.compose.runtime.LaunchedEffect(Unit) {
                                     com.music.spotui.data.preferences.LookPref.setOffered(this@MainActivity)
                                 }

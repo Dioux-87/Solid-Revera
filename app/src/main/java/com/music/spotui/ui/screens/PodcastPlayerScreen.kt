@@ -327,7 +327,7 @@ fun PodcastPlayerScreen(navController: NavController) {
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(com.music.spotui.ui.theme.playerPlayFill())
                         .pressable(0.92f) {
                             if (playing) SongPlayer.pause() else SongPlayer.play()
                         },
@@ -335,7 +335,7 @@ fun PodcastPlayerScreen(navController: NavController) {
                     com.music.spotui.ui.components.PlayPauseIcon(
                         playing = playing,
                         contentDescription = stringResource(if (playing) R.string.notif_action_pause else R.string.notif_action_play),
-                        tint = Color.Black,
+                        tint = com.music.spotui.ui.theme.playerPlayTint(),
                         modifier = Modifier.size(30.dp),
                     )
                 }

@@ -573,14 +573,18 @@ fun SettingsScreen(navController: NavController) {
                 onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
             )
             // Material You: the wallpaper's accent (Android 12+), in place of the one picked below.
-            if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
+            // In the Expressive look the whole scheme is the wallpaper's, accent included, and
+            // the font is the system one: these rows belong to the other looks.
+            val displayLook = com.music.spotui.data.preferences.LookPref.look
+            val expressiveSettings = displayLook == com.music.spotui.data.preferences.Look.EXPRESSIVE
+            if (!expressiveSettings && com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
                 label = stringResource(R.string.settings_dynamic_color_title),
                 detail = stringResource(R.string.settings_dynamic_color_detail),
                 checked = com.music.spotui.data.preferences.DynamicColorPref.on,
                 onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) },
             )
-            if (!com.music.spotui.data.preferences.DynamicColorPref.active) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
-            OptionRow(
+            if (!expressiveSettings && !com.music.spotui.data.preferences.DynamicColorPref.active) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
+            if (!expressiveSettings) OptionRow(
                 label = stringResource(R.string.settings_system_font_title),
                 detail = stringResource(R.string.settings_system_font_detail),
                 checked = com.music.spotui.data.preferences.AppFontPref.system,
@@ -744,7 +748,7 @@ internal fun Section(title: Int) {
 @Composable
 private fun Divider() = HorizontalDivider(color = tone(0xFF2A2A2A), modifier = Modifier.padding(top = 8.dp))
 
-/** Classic or Immersive: the choice made in the onboarding, changeable here. */
+/** Classic, Immersive or Expressive: the choice made in the onboarding (the first two), changeable here. */
 @Composable
 private fun LookRow() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -752,7 +756,16 @@ private fun LookRow() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.settings_look_title), color = AppText, fontSize = 16.sp)
         for (l in com.music.spotui.data.preferences.Look.entries) {
-            val classic = l == com.music.spotui.data.preferences.Look.CLASSIC
+            val nameRes = when (l) {
+                com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
+                com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
+                com.music.spotui.data.preferences.Look.EXPRESSIVE -> R.string.look_expressive
+            }
+            val detailRes = when (l) {
+                com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic_detail
+                com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive_detail
+                com.music.spotui.data.preferences.Look.EXPRESSIVE -> R.string.look_expressive_detail
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -762,8 +775,8 @@ private fun LookRow() {
             ) {
                 androidx.compose.material3.RadioButton(selected = current == l, onClick = null)
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text(stringResource(if (classic) R.string.look_classic else R.string.look_immersive), color = AppText, fontSize = 15.sp)
-                    Text(stringResource(if (classic) R.string.look_classic_detail else R.string.look_immersive_detail), color = AppMuted, fontSize = 12.sp)
+                    Text(stringResource(nameRes), color = AppText, fontSize = 15.sp)
+                    Text(stringResource(detailRes), color = AppMuted, fontSize = 12.sp)
                 }
             }
         }

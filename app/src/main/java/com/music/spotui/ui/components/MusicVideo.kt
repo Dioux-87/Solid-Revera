@@ -233,13 +233,13 @@ fun VideoFullscreenOverlay() {
                         modifier = Modifier
                             .size(64.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(com.music.spotui.ui.theme.playerPlayFill())
                             .clickable { touch++; if (playing) SongPlayer.pause() else SongPlayer.play() },
                     ) {
                         PlayPauseIcon(
                             playing = playing,
                             contentDescription = if (playing) stringResource(R.string.content_description_pause_button) else stringResource(R.string.content_description_play_button),
-                            tint = Color.Black,
+                            tint = com.music.spotui.ui.theme.playerPlayTint(),
                             modifier = Modifier.size(30.dp),
                         )
                     }

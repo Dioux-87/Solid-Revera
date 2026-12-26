@@ -1434,13 +1434,13 @@ fun PlayerFull(
                     }
                 }
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(com.music.spotui.ui.theme.playerPlayFill())
             ,
             contentAlignment = Alignment.Center
         ) {
             com.music.spotui.ui.components.PlayPauseIcon(
                 modifier = Modifier.size(36.dp),
-                tint = Color.Black,
+                tint = com.music.spotui.ui.theme.playerPlayTint(),
                 playing = songPlayingState,
                 contentDescription = stringResource(if (songPlayingState) R.string.notif_action_pause else R.string.notif_action_play))
         }

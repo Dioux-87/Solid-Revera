@@ -503,6 +503,8 @@
     <string name="look_classic_detail">Player scuro con i colori della copertina, pulsante di riproduzione rotondo</string>
     <string name="look_immersive">Immersivo</string>
     <string name="look_immersive_detail">Copertina grande, colori dell\'album, testi animati</string>
+    <string name="look_expressive">Espressivo</string>
+    <string name="look_expressive_detail">Colori Material You dal tuo sfondo, grandi forme arrotondate</string>
     <string name="setup_look_preview">Anteprima dello stile %1$s</string>
     <string name="setup_look_tap_hint">Tocca l\'anteprima per metterla in pausa, scorri per cambiare</string>
     <string name="setup_look_still_hint">Le animazioni sono disattivate su questo telefono: tre immagini fisse</string>

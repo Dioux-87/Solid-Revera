@@ -1353,12 +1353,21 @@ private fun LookPage(back: () -> Unit) {
     ImmersivePage(title = stringResource(R.string.settings_look_title), onBack = back) {
         immersiveGroup("choices") {
             for (l in com.music.spotui.data.preferences.Look.entries) {
-                val classic = l == com.music.spotui.data.preferences.Look.CLASSIC
+                val nameRes = when (l) {
+                    com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
+                    com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
+                    com.music.spotui.data.preferences.Look.EXPRESSIVE -> R.string.look_expressive
+                }
+                val detailRes = when (l) {
+                    com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic_detail
+                    com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive_detail
+                    com.music.spotui.data.preferences.Look.EXPRESSIVE -> R.string.look_expressive_detail
+                }
                 row {
                     ImmersiveChoiceRow(
-                        stringResource(if (classic) R.string.look_classic else R.string.look_immersive),
+                        stringResource(nameRes),
                         selected = current == l,
-                        detail = stringResource(if (classic) R.string.look_classic_detail else R.string.look_immersive_detail),
+                        detail = stringResource(detailRes),
                         onClick = { com.music.spotui.data.preferences.LookPref.set(ctx, l) },
                     )
                 }

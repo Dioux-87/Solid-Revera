@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -102,8 +104,10 @@ fun MainBottomNavigation(navController: NavHostController) {
                 modifier = Modifier
                     .fillMaxWidth()
                     // Settings, Display: the fade over the list (the default), or solid black (from #15).
+                    // The Expressive look wears Material's solid tonal surface instead.
                     .then(
-                        if (com.music.spotui.data.preferences.SolidNavBar.on) Modifier.background(AppShade)
+                        if (expressiveLook()) Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
+                        else if (com.music.spotui.data.preferences.SolidNavBar.on) Modifier.background(AppShade)
                         // Like the official bar: clear above the mini player, near-opaque by the tab icons,
                         // so covers scrolling underneath never compete with the labels.
                         else Modifier.background(Brush.verticalGradient(
@@ -231,7 +235,7 @@ fun MainNavigationRail(navController: NavHostController) {
         modifier = Modifier
             .fillMaxHeight()
             .width(88.dp)
-            .background(AppShade)
+            .background(if (expressiveLook()) MaterialTheme.colorScheme.surfaceContainer else AppShade)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(top = 24.dp),
@@ -251,6 +255,11 @@ fun MainNavigationRail(navController: NavHostController) {
     }
 }
 
+/** The Expressive look (Settings > Display): the bar then wears the M3 surface and pill. */
+@Composable
+private fun expressiveLook(): Boolean =
+    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+
 // Official app metrics. Material3's NavigationBarItem measures its icon slot at a
 // fixed 24 dp, so a 28 dp Icon there was clipped back down: the bar is drawn by hand.
 private val NavBarHeight = 58.dp
@@ -267,8 +276,17 @@ private fun RowScope.NavBarTab(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    // Spotify's idle grey, lighter than Color.Gray which read as "disabled".
-    val tint = if (selected) AppText else AppMuted
+    // Spotify's idle grey, lighter than Color.Gray which read as "disabled". In the Expressive
+    // look: Material's bar — a tonal pill behind the selected icon, onSecondaryContainer on it,
+    // the labels onSurface / onSurfaceVariant.
+    val expressive = expressiveLook()
+    val scheme = MaterialTheme.colorScheme
+    val tint = if (expressive) {
+        if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    } else if (selected) AppText else AppMuted
+    val labelTint = if (expressive) {
+        if (selected) scheme.onSurface else scheme.onSurfaceVariant
+    } else tint
     Box(
         modifier = Modifier
             .weight(1f)
@@ -286,17 +304,40 @@ private fun RowScope.NavBarTab(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                painter = painterResource(id = iconRes),
-                // The label right below already names the tab for TalkBack.
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(NavIconSize),
-            )
+            if (expressive) {
+                // Material's active indicator: a 64x32 pill centred on the icon slot.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(width = 64.dp, height = 32.dp),
+                ) {
+                    if (selected) {
+                        Box(
+                            Modifier
+                                .size(width = 64.dp, height = 32.dp)
+                                .background(scheme.secondaryContainer, RoundedCornerShape(50)),
+                        )
+                    }
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        // The label right below already names the tab for TalkBack.
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(NavIconSize),
+                    )
+                }
+            } else {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    // The label right below already names the tab for TalkBack.
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(NavIconSize),
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                color = tint,
+                color = labelTint,
                 fontSize = 11.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.Medium,

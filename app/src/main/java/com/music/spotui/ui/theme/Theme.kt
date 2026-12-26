@@ -67,8 +67,17 @@ fun SpotuiTheme(
     // A new wallpaper recreates the activity: its accent is read again (Material You, see DynamicColorPref).
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     androidx.compose.runtime.remember(configuration) { com.music.spotui.data.preferences.DynamicColorPref.refresh() }
+    // The Expressive look (Settings > Display): the wallpaper's dynamic dark scheme (see
+    // Expressive.kt), rebuilt when the configuration changes and published for Color.kt's
+    // getters, which the Classic screens read instead of the scheme.
+    val expressive = com.music.spotui.data.preferences.LookPref.look == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val expressiveScheme = androidx.compose.runtime.remember(configuration, expressive) {
+        if (expressive) buildExpressiveScheme(context) else null
+    }
+    androidx.compose.runtime.SideEffect { expressiveScheme?.let(ExpressiveScheme::publish) }
     // Dark only, like Spotify: a saved choice from the withdrawn light palette is ignored.
-    val visualScheme: ColorScheme = spotifyColorScheme(AppAccent)
+    val visualScheme: ColorScheme = expressiveScheme ?: spotifyColorScheme(AppAccent)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -105,7 +114,8 @@ fun SpotuiTheme(
 
     MaterialTheme(
         colorScheme = visualScheme,
-        typography = Typography,
+        typography = if (expressive) ExpressiveTypography else Typography,
+        shapes = if (expressive) ExpressiveShapes else androidx.compose.material3.Shapes(),
     ) {
         // Bare Text() uses LocalTextStyle, which MaterialTheme does NOT derive
         // from the typography — so provide Montserrat as the global default so
@@ -118,7 +128,11 @@ fun SpotuiTheme(
                 if (scale == 1f) density else androidx.compose.ui.unit.Density(density.density, density.fontScale * scale),
         ) {
             androidx.compose.material3.ProvideTextStyle(
-                value = androidx.compose.material3.LocalTextStyle.current.copy(
+                // The Expressive look takes the system font at every size; the others keep the app's.
+                value = if (expressive) androidx.compose.ui.text.TextStyle(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
+                    letterSpacing = 0.2.sp,
+                ) else androidx.compose.material3.LocalTextStyle.current.copy(
                     fontFamily = Montserrat,
                     letterSpacing = (-0.2).sp,
                 ),

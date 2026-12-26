@@ -1,7 +1,9 @@
 package com.music.spotui.data.preferences
 
 /*
- * The app's look: Classic (today's) or Immersive, picked during the onboarding.
+ * The app's look: Classic (today's), Immersive, or Expressive (Material 3 Expressive / Material
+ * You: the Classic screens in a wallpaper-derived dynamic theme), picked during the onboarding
+ * (Classic/Immersive) or in Settings > Display (all three).
  */
 
 import android.content.Context
@@ -9,9 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** The two looks. [CLASSIC] is the default, so nothing changes for anyone who has not chosen. */
+/** The looks. [CLASSIC] is the default, so nothing changes for anyone who has not chosen. */
 enum class Look {
-    CLASSIC, IMMERSIVE;
+    CLASSIC, IMMERSIVE, EXPRESSIVE;
 
     companion object {
         fun of(name: String?): Look = entries.firstOrNull { it.name == name } ?: CLASSIC

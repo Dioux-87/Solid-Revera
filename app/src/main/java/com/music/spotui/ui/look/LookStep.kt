@@ -147,8 +147,17 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
     }
 }
 
-private fun Look.nameRes() = if (this == Look.IMMERSIVE) R.string.look_immersive else R.string.look_classic
-private fun Look.detailRes() = if (this == Look.IMMERSIVE) R.string.look_immersive_detail else R.string.look_classic_detail
+private fun Look.nameRes() = when (this) {
+    Look.CLASSIC -> R.string.look_classic
+    Look.IMMERSIVE -> R.string.look_immersive
+    Look.EXPRESSIVE -> R.string.look_expressive
+}
+
+private fun Look.detailRes() = when (this) {
+    Look.CLASSIC -> R.string.look_classic_detail
+    Look.IMMERSIVE -> R.string.look_immersive_detail
+    Look.EXPRESSIVE -> R.string.look_expressive_detail
+}
 
 /** "Classic | Immersive", each with a line on what it shows; drawn in the chosen look. */
 @Composable
@@ -162,7 +171,8 @@ private fun LookSegments(look: Look, immersive: Boolean, family: androidx.compos
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Look.entries.forEach { option ->
+        // The onboarding offers the two looks it can preview; Expressive is in the settings.
+        Look.entries.filter { it != Look.EXPRESSIVE }.forEach { option ->
             val selected = option == look
             val fill by animateColorAsState(
                 when {

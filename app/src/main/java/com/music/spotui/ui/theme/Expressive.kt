@@ -1,0 +1,86 @@
+package com.music.spotui.ui.theme
+
+import android.content.Context
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/*
+ * The Expressive look (Settings > Display): the Classic screens in a Material 3 Expressive /
+ * Material You theme — the wallpaper's own colours (Android 12+ dynamic colour, a baseline dark
+ * scheme before that), much rounder shapes and the system font on the expressive type scale.
+ * Dark always: the wallpaper supplies the hue, the scheme supplies dark tones (like every
+ * Material dark theme), so the Classic screens' assumptions hold unchanged.
+ *
+ * The colour getters in Color.kt read [ExpressiveScheme.current] outside composition, so the
+ * scheme lives here as state: SpotuiTheme recomputes it per configuration (a new wallpaper
+ * recreates the activity) and publishes it; before the first publication a lazily built one
+ * from the application context stands in.
+ */
+
+/** The dynamic dark scheme from the wallpaper (Android 12+), else the M3 baseline dark scheme. */
+@OptIn(ExperimentalMaterial3Api::class)
+fun buildExpressiveScheme(context: Context): ColorScheme =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) dynamicDarkColorScheme(context)
+    else darkColorScheme()
+
+/** The scheme the Expressive look is drawn with right now; see the file note. */
+object ExpressiveScheme {
+    var scheme by mutableStateOf<ColorScheme?>(null)
+        private set
+
+    @Volatile private var fallback: ColorScheme? = null
+
+    val current: ColorScheme
+        get() = scheme ?: fallback ?: synchronized(this) {
+            fallback ?: buildExpressiveScheme(com.music.spotui.di.Graph.app).also { fallback = it }
+        }
+
+    /** Publishes the scheme SpotuiTheme built for this configuration. */
+    fun publish(value: ColorScheme) {
+        scheme = value
+    }
+}
+
+/** Expressive corner scale: every step rounder than the standard M3 one (buttons are pills already). */
+val ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
+)
+
+/**
+ * The expressive type scale in the system font (Roboto, Roboto Flex on recent phones): the M3
+ * sizes with bolder, tighter display and headline cuts, as the Expressive spec sets them.
+ */
+val ExpressiveTypography = Typography(
+    displayLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp),
+    displayMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.25.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.Default, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
+)

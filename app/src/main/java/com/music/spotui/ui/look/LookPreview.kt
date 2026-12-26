@@ -175,6 +175,9 @@ fun LookDemo(look: Look, clock: DemoClock, still: Boolean = false) {
     when (look) {
         Look.CLASSIC -> ClassicDemo(clock)
         Look.IMMERSIVE -> ImmersiveDemo(clock, still)
+        // No demo of its own yet: the onboarding offers only the two looks above, and
+        // Expressive (the Classic pages in the expressive theme) is picked in the settings.
+        Look.EXPRESSIVE -> ClassicDemo(clock)
     }
 }
 

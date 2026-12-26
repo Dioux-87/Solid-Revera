@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -317,11 +318,13 @@ fun MiniPlayer() {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     if (expressiveMini) {
                         // Echo's round cover: a progress ring around it, play/pause on it.
+                        val coverInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Box(
                             Modifier.size(52.dp)
+                                .pressScale(coverInteraction, 0.9f)
                                 .then(
                                     if (page == 1) Modifier.clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                        interactionSource = coverInteraction,
                                         indication = null,
                                     ) {
                                         if (songPlayingState) {
@@ -366,13 +369,37 @@ fun MiniPlayer() {
                                 // The outgoing cover dissolving into this one, laid over it.
                                 if (page == 1) SongBlendCover(blend, Modifier.size(44.dp).clip(CircleShape))
                             }
-                            if (page == 1 && !songPlayingState) {
-                                Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(R.string.content_description_play_button),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(26.dp),
-                                )
+                            if (page == 1) {
+                                // The play/pause glyph the cover now always wears (pause while
+                                // playing), swapping with a fade and a spring pop.
+                                val glyphPop = remember { androidx.compose.animation.core.Animatable(1f) }
+                                LaunchedEffect(songPlayingState) {
+                                    glyphPop.snapTo(0.55f)
+                                    glyphPop.animateTo(
+                                        1f,
+                                        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
+                                    )
+                                }
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    androidx.compose.animation.Crossfade(
+                                        targetState = songPlayingState,
+                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 400f),
+                                        label = "miniPlayPause",
+                                    ) { playing ->
+                                        Icon(
+                                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                            contentDescription = stringResource(if (playing) R.string.content_description_pause_button else R.string.content_description_play_button),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp).graphicsLayer {
+                                                scaleX = glyphPop.value
+                                                scaleY = glyphPop.value
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {

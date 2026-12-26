@@ -74,9 +74,8 @@ fun MyNavHost(
         exitTransition = { if (immersiveState.value) IPages.exit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else if (expressiveState.value) expressiveExit(initialState, targetState) else navExit(initialState, targetState) },
         popEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else if (expressiveState.value) expressivePopEnter(initialState, targetState) else navPopEnter(initialState, targetState) },
         popExitTransition = { if (immersiveState.value) IPages.popExit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else if (expressiveState.value) expressivePopExit(initialState, targetState) else navPopExit(initialState, targetState) },
-        // Predictive back (the Expressive look springs its pages; the others keep their pop pair).
-        predictivePopEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else if (expressiveState.value) expressivePopEnter(initialState, targetState) else navPopEnter(initialState, targetState) },
-    ){
+        // Predictive back needs no parameter in navigation-compose 2.9: the host drives the
+        // pop pair by hand during the gesture (the Expressive pop pair above springs home).    ){
         page(Routes.Home.route){
             if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController) else HomeScreen(navHostController)
         }

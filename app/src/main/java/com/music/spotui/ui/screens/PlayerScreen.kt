@@ -592,15 +592,21 @@ fun PlayerScreen(navController: NavController) {
                     else -> null
                 } ?: songCoverUri
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    // Expressive: the tonal card the cover sits in, drawn behind it (the cover
+                    // keeps the classic chain, only inset by the card's own padding).
+                    if (!immersive && expressiveLook) {
+                        Box(
+                            Modifier
+                                .padding(horizontal = coverInset)
+                                .aspectRatio(1f)
+                                .shadow(20.dp, RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp)),
+                        )
+                    }
                     GlideImage(
                         modifier = (if (immersive) Modifier.fillMaxSize()
-                            // Expressive: the cover sits in a tonal card (shadowed, 28 dp
-                            // corners, the cover inset inside it), as in Echo's player.
-                            else if (expressiveLook) Modifier.padding(horizontal = coverInset).aspectRatio(1f)
-                                .shadow(20.dp, RoundedCornerShape(28.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
-                                .padding(12.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                            // Expressive: the cover inset inside its tonal card (see the plate above).
+                            else if (expressiveLook) Modifier.padding(horizontal = coverInset + 12.dp).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                             // Normal layout keeps the inset, rounded cover.
                             else Modifier.padding(horizontal = coverInset).aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
                             .graphicsLayer {
@@ -712,6 +718,7 @@ fun PlayerScreen(navController: NavController) {
                             if (d > 0) (at.toFloat() / d).coerceIn(0f, 1f) else 0f
                         }
                     },
+                    waveSeed = displayedTrackId.hashCode(),
                     onDrag = { isDragging = true; dragValue = it },
                     onRelease = {
                         val target = (dragValue * mv.duration()).toLong()
@@ -1339,11 +1346,13 @@ fun SpotifySeekBar(
     onDrag: (Float) -> Unit,
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Seeds the Expressive waveform's bar heights (the track's identity); unused otherwise. */
+    waveSeed: Int = 0,
 ) {
     var widthPx by remember { mutableStateOf(1f) }
     val seekDescription = stringResource(R.string.playback_seek_description)
-    // Expressive: a filled primary track with a bigger knob (Echo's bar), read here because
-    // the Canvas draw below cannot read the theme.
+    // Expressive: a waveform bar (Echo's undulating seek bar), read here because the Canvas
+    // draw below cannot read the theme.
     val expressiveSeek = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val seekScheme = MaterialTheme.colorScheme
     // Read only in semantics: playback ticks do not recompose the player.
@@ -1387,16 +1396,52 @@ fun SpotifySeekBar(
             }
     ) {
         val y = size.height / 2
-        // Official: a hairline track and a small knob (the old one was thicker and bigger).
-        // Expressive: thicker, filled with the scheme's primary, bigger knob.
-        val track = (if (expressiveSeek) 4.dp else 2.dp).toPx()
-        val trackIdle = if (expressiveSeek) seekScheme.onSurface.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.3f)
-        val trackFill = if (expressiveSeek) seekScheme.primary else Color.White
         val f = fraction().coerceIn(0f, 1f)
-        drawLine(trackIdle, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawLine(trackFill, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawCircle(trackFill, radius = (if (expressiveSeek) 6.dp else 5.dp).toPx(), center = androidx.compose.ui.geometry.Offset(size.width * f, y))
+        if (expressiveSeek) {
+            // The Expressive bar is a waveform: seeded bars across the width, the played ones
+            // in the primary, the rest dimmed (Echo's undulating seek bar). No thumb: the
+            // playhead is where the colours change.
+            val barW = 2.5.dp.toPx()
+            val step = barW + 2.dp.toPx()
+            val count = (size.width / step).toInt().coerceAtLeast(1)
+            val maxBarH = size.height * 0.82f
+            val minBarH = size.height * 0.16f
+            val rest = seekScheme.onSurface.copy(alpha = 0.3f)
+            val playedBars = (f * count).toInt()
+            for (i in 0 until count) {
+                val h = minBarH + (maxBarH - minBarH) * waveHeight01(waveSeed, i)
+                drawRoundRect(
+                    color = if (f > 0f && i <= playedBars) seekScheme.primary else rest,
+                    topLeft = androidx.compose.ui.geometry.Offset(i * step, y - h / 2),
+                    size = androidx.compose.ui.geometry.Size(barW, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2),
+                )
+            }
+        } else {
+            // Official: a hairline track and a small knob (the old one was thicker and bigger).
+            val track = 2.dp.toPx()
+            drawLine(Color.White.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(Color.White, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width * f, y))
+        }
     }
+}
+
+/** One bar of the Expressive waveform: smoothed value noise (knots every few bars) seeded by the track. */
+private fun waveHeight01(seed: Int, index: Int): Float {
+    val knot = 4
+    val k0 = index / knot
+    val frac = (index % knot) / knot.toFloat()
+    val h0 = waveHash01(seed, k0)
+    val h1 = waveHash01(seed, k0 + 1)
+    return h0 + (h1 - h0) * frac
+}
+
+private fun waveHash01(seed: Int, i: Int): Float {
+    var x = seed * 374761393 + i * 668265263
+    x = (x xor (x ushr 13)) * 1274126177
+    x = x xor (x ushr 16)
+    return (x ushr 8).toFloat() / 16777216f
 }
 
 @Composable

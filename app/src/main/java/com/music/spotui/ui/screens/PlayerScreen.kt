@@ -20,6 +20,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -147,6 +150,9 @@ fun PlayerScreen(navController: NavController) {
     // Immersive view (official app: a tap on the artwork): artwork full-bleed, no top bar,
     // no title / controls block, only one compact strip. A second tap leaves it.
     var immersive by remember { mutableStateOf(false) }
+    // The Expressive look (Settings > Display): the player wears Echo's fluid layout (tonal
+    // artwork card, circular tonal transport, pill device row) over the same screens.
+    val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     if (showDevices) com.music.spotui.ui.components.DevicesSheet { showDevices = false }
     if (showQueue) com.music.spotui.ui.components.QueueSheet(
         // B26: the list's own name (the page's label is blank for some lists), not the album's.
@@ -587,6 +593,13 @@ fun PlayerScreen(navController: NavController) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     GlideImage(
                         modifier = (if (immersive) Modifier.fillMaxSize()
+                            // Expressive: the cover sits in a tonal card (shadowed, 28 dp
+                            // corners, the cover inset inside it), as in Echo's player.
+                            else if (expressiveLook) Modifier.padding(horizontal = coverInset).aspectRatio(1f)
+                                .shadow(20.dp, RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
+                                .padding(12.dp)
+                                .clip(RoundedCornerShape(16.dp))
                             // Normal layout keeps the inset, rounded cover.
                             else Modifier.padding(horizontal = coverInset).aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
                             .graphicsLayer {
@@ -607,6 +620,8 @@ fun PlayerScreen(navController: NavController) {
                     if (page == 1) com.music.spotui.ui.components.SongBlendCover(
                         blend,
                         (if (immersive) Modifier.fillMaxSize()
+                            // Expressive: match the card's inner cover (see GlideImage above).
+                            else if (expressiveLook) Modifier.padding(horizontal = coverInset + 12.dp).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                             else Modifier.padding(horizontal = coverInset).aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
                             .graphicsLayer { alpha = 1f - canvasProgress.value }
                             .mixBeat(mixPulse),
@@ -1001,6 +1016,9 @@ fun PlayerTopBar(
 ) {
     val (line1, line2) = playingFromLabels(np, fallbackName)
     val route = contextRoute(np)
+    // Expressive: the side buttons sit in faint tonal circles; the menu turns horizontal.
+    val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val scheme = MaterialTheme.colorScheme
     // Close and More answer in 48 dp squares around their glyphs (26 and 24 dp were hard to hit);
     // the paddings give back the difference, so the glyphs sit where they did (20 dp from the edges).
     Row(verticalAlignment = Alignment.CenterVertically,
@@ -1010,6 +1028,7 @@ fun PlayerTopBar(
     ) {
         Icon(modifier = Modifier
             .size(com.music.spotui.ui.components.MinTouch)
+            .then(if (expressiveLook) Modifier.background(scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -1054,10 +1073,11 @@ fun PlayerTopBar(
             )
         }
         Icon(
-            imageVector = Icons.Default.MoreVert,
+            imageVector = if (expressiveLook) Icons.Filled.MoreHoriz else Icons.Default.MoreVert,
             tint = Color.White,
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -1101,7 +1121,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
  * that answers the finger, the glyph centred in it at [size] (a 28 dp target was hard to hit).
  */
 @Composable
-fun LikeButton(liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch: androidx.compose.ui.unit.Dp = size, onClick: () -> Unit) {
+fun LikeButton(liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch: androidx.compose.ui.unit.Dp = size, heart: Boolean = false, onClick: () -> Unit) {
     // Pop on change (tap or sync), as the official heart/check: shrink, then spring back.
     // Nothing runs on first display, so long lists do not animate while scrolling.
     val scale = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -1135,8 +1155,15 @@ fun LikeButton(liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch:
             label = "likeGlyph",
         ) { on ->
             if (on) {
-                // The official check is bolder, with round ends.
-                Icon(PlayerIcons.check, contentDescription = stringResource(R.string.remove_from_liked), tint = Color.Black, modifier = Modifier.size(size * 0.7f))
+                if (heart) {
+                    // The Expressive player's heart, filled on the accent disc.
+                    Icon(painterResource(id = R.drawable.ic_favorite_filled), contentDescription = stringResource(R.string.remove_from_liked), tint = Color.Black, modifier = Modifier.size(size * 0.72f))
+                } else {
+                    // The official check is bolder, with round ends.
+                    Icon(PlayerIcons.check, contentDescription = stringResource(R.string.remove_from_liked), tint = Color.Black, modifier = Modifier.size(size * 0.7f))
+                }
+            } else if (heart) {
+                Icon(painterResource(id = R.drawable.ic_favorite), contentDescription = stringResource(R.string.aligned_curation_context_menu_item_add_to_liked_songs), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size * 0.88f))
             } else {
                 Icon(painterResource(id = R.drawable.ic_add), contentDescription = stringResource(R.string.aligned_curation_context_menu_item_add_to_liked_songs), tint = Color.White, modifier = Modifier.size(size))
             }
@@ -1163,6 +1190,10 @@ fun PlayerInfo(
     /** The words' dip through a crossfade's switch (SongBlend.wordsAlpha), read at draw. */
     wordsAlpha: () -> Float = { 1f },
 ) {
+    // Expressive: the heart wears a tonal squircle and the source becomes an outlined chip
+    // under the artist (Echo's player), replacing the bare glyph and the text line.
+    val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val scheme = MaterialTheme.colorScheme
     // The + answers in a 48 dp square around its 28 dp glyph: the end paddings give back the 10 dp.
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1224,12 +1255,57 @@ fun PlayerInfo(
                     ) { onArtistClick() } else Modifier).titleMarquee(enabled = scrolls.value, iterations = 3),
                 )
             }
+            // Expressive: what plays and its quality as an outlined chip (tap: the quality
+            // sheet; long press: the stats for nerds) — the same answers the Connect row's
+            // source line gives in the other looks, which the chip replaces there.
+            if (expressiveLook && !adPlaying) {
+                val source = com.music.spotui.ui.components.playingSourceLabel()
+                if (source.isNotBlank() && com.music.spotui.data.preferences.PlayerSourceLinePref.shown) {
+                    var quality by remember { mutableStateOf(false) }
+                    var nerd by remember { mutableStateOf(false) }
+                    if (quality) com.music.spotui.ui.components.QualitySheet { quality = false }
+                    if (nerd) com.music.spotui.ui.components.StatsForNerdsSheet { nerd = false }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(50))
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onLongClick = { nerd = true },
+                            ) { quality = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = source,
+                            color = scheme.onSurface,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
+            }
         }
         // No like for a file of the device (not in the Spotify library; an extension's stream or a
         // download is), and none during an ad break: the + would save the song from before the break.
         if (!adPlaying && SongPlayer.canLike) {
-            if (likeSong != null) AddButton(song = likeSong, liked = liked, touch = com.music.spotui.ui.components.MinTouch, onLike = onLikeClick)
-            else LikeButton(liked = liked, touch = com.music.spotui.ui.components.MinTouch, onClick = onLikeClick)
+            if (expressiveLook) {
+                Box(
+                    Modifier
+                        .size(com.music.spotui.ui.components.MinTouch)
+                        .background(scheme.surfaceContainerHigh.copy(alpha = 0.85f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (likeSong != null) AddButton(song = likeSong, liked = liked, touch = com.music.spotui.ui.components.MinTouch, heart = true, onLike = onLikeClick)
+                    else LikeButton(liked = liked, touch = com.music.spotui.ui.components.MinTouch, heart = true, onClick = onLikeClick)
+                }
+            } else {
+                if (likeSong != null) AddButton(song = likeSong, liked = liked, touch = com.music.spotui.ui.components.MinTouch, onLike = onLikeClick)
+                else LikeButton(liked = liked, touch = com.music.spotui.ui.components.MinTouch, onClick = onLikeClick)
+            }
         }
     }
 }
@@ -1265,6 +1341,10 @@ fun SpotifySeekBar(
 ) {
     var widthPx by remember { mutableStateOf(1f) }
     val seekDescription = stringResource(R.string.playback_seek_description)
+    // Expressive: a filled primary track with a bigger knob (Echo's bar), read here because
+    // the Canvas draw below cannot read the theme.
+    val expressiveSeek = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val seekScheme = MaterialTheme.colorScheme
     // Read only in semantics: playback ticks do not recompose the player.
     // Whole percent updates also avoid publishing a new semantic value every frame.
     val semanticProgress = remember(fraction) {
@@ -1307,11 +1387,14 @@ fun SpotifySeekBar(
     ) {
         val y = size.height / 2
         // Official: a hairline track and a small knob (the old one was thicker and bigger).
-        val track = 2.dp.toPx()
+        // Expressive: thicker, filled with the scheme's primary, bigger knob.
+        val track = (if (expressiveSeek) 4.dp else 2.dp).toPx()
+        val trackIdle = if (expressiveSeek) seekScheme.onSurface.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.3f)
+        val trackFill = if (expressiveSeek) seekScheme.primary else Color.White
         val f = fraction().coerceIn(0f, 1f)
-        drawLine(Color.White.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawLine(Color.White, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawCircle(Color.White, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width * f, y))
+        drawLine(trackIdle, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(trackFill, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(trackFill, radius = (if (expressiveSeek) 6.dp else 5.dp).toPx(), center = androidx.compose.ui.geometry.Offset(size.width * f, y))
     }
 }
 
@@ -1328,6 +1411,11 @@ fun PlayerFull(
 ) {
     val smartOn = SmartShuffle.on.value != null && SmartShuffle.on.value == SongPlayer.nowPlaying.value.contextUri
     val smartScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Expressive: shuffle/previous/next/repeat sit in tonal circles (Echo's transport row);
+    // the play button in the middle is already the scheme's primary there.
+    val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val scheme = MaterialTheme.colorScheme
+    val transportFill = scheme.surfaceContainerHigh.copy(alpha = 0.85f)
     val prevKickX = remember { androidx.compose.animation.core.Animatable(0f) }
     val nextKickX = remember { androidx.compose.animation.core.Animatable(0f) }
 
@@ -1348,6 +1436,7 @@ fun PlayerFull(
         Icon(
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(transportFill, CircleShape) else Modifier)
                 .pressable {
                     // As in Spotify: off → shuffle → smart shuffle (playlists, Liked Songs) → off.
                     val ctx = SongPlayer.nowPlaying.value.contextUri
@@ -1370,7 +1459,8 @@ fun PlayerFull(
                 .size(28.dp)
                 .drawWithContent {
                     drawContent()
-                    if (shuffle || smartOn) drawCircle(com.music.spotui.ui.theme.AppAccent, radius = 2.dp.toPx(),
+                    // No dot in the Expressive circles: the accent glyph already says it is on.
+                    if ((shuffle || smartOn) && !expressiveLook) drawCircle(com.music.spotui.ui.theme.AppAccent, radius = 2.dp.toPx(),
                         center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height + 7.dp.toPx()))
                 }
             ,
@@ -1378,7 +1468,7 @@ fun PlayerFull(
                 com.music.spotui.ui.theme.AppAccent
             }
             else{
-                Color.White
+                if (expressiveLook) scheme.onSurface else Color.White
             },
             // Smart shuffle has its own glyph (shuffle + sparkle), so it reads differently from plain shuffle.
             painter = painterResource(id = if (smartOn) R.drawable.ic_shuffle_smart_active else R.drawable.ic_player_shuffle),
@@ -1387,6 +1477,7 @@ fun PlayerFull(
         Icon(
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(transportFill, CircleShape) else Modifier)
                 .pressable {
                     smartScope.launch {
                         prevKickX.snapTo(0f)
@@ -1400,7 +1491,7 @@ fun PlayerFull(
                 .size(40.dp)
                 .graphicsLayer { translationX = prevKickX.value.dp.toPx() }
             ,
-            tint = Color.White,
+            tint = if (expressiveLook) scheme.onSurface else Color.White,
             painter = painterResource(id = R.drawable.ic_player_back),
             contentDescription = stringResource(R.string.np_content_desc_prev))
         androidx.compose.foundation.layout.Box(
@@ -1448,6 +1539,7 @@ fun PlayerFull(
         Icon(
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(transportFill, CircleShape) else Modifier)
                 .pressable {
                     smartScope.launch {
                         nextKickX.snapTo(0f)
@@ -1461,12 +1553,13 @@ fun PlayerFull(
                 .size(40.dp)
                 .graphicsLayer { translationX = nextKickX.value.dp.toPx() }
             ,
-            tint = Color.White,
+            tint = if (expressiveLook) scheme.onSurface else Color.White,
             painter = painterResource(id = R.drawable.ic_player_skip),
             contentDescription = stringResource(R.string.np_content_desc_next))
         Icon(
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(transportFill, CircleShape) else Modifier)
                 .pressable {
                     SongPlayer.cycleRepeat()
 
@@ -1479,7 +1572,7 @@ fun PlayerFull(
                 com.music.spotui.ui.theme.AppAccent
             }
             else{
-                Color.White
+                if (expressiveLook) scheme.onSurface else Color.White
             },
             // The official loop with one arrow (drawn here: the old drawable was the two-arrow one).
             // Repeat once has the same loop with "1×" in it.
@@ -1500,6 +1593,10 @@ fun PlayerConnectRow(
     /** False: the queue button is greyed out and does nothing (a Live Radio station has no queue). */
     queueEnabled: Boolean = true,
 ) {
+    // Expressive: the device row becomes a tonal pill and Share/Queue tonal circles (Echo's
+    // bottom row); the source line moves to the chip under the artist and leaves this row.
+    val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
+    val scheme = MaterialTheme.colorScheme
     // 48 dp tall, Share and Queue in 48 dp squares (their glyphs were the whole 24 dp target);
     // the end padding and the gap between them give back the difference, so the glyphs stay put.
     Row(
@@ -1513,7 +1610,9 @@ fun PlayerConnectRow(
         // Spotify Connect: current device, opens the device picker.
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f, fill = false).heightIn(min = com.music.spotui.ui.components.MinTouch).clickable(
+            modifier = Modifier.weight(1f, fill = false).heightIn(min = com.music.spotui.ui.components.MinTouch)
+                .then(if (expressiveLook) Modifier.background(scheme.surfaceContainerHigh.copy(alpha = 0.85f), RoundedCornerShape(50)).padding(horizontal = 16.dp) else Modifier)
+                .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { onDevices() },
@@ -1540,7 +1639,7 @@ fun PlayerConnectRow(
                 var nerd by remember { mutableStateOf(false) }
                 if (quality) com.music.spotui.ui.components.QualitySheet { quality = false }
                 if (nerd) com.music.spotui.ui.components.StatsForNerdsSheet { nerd = false }
-                if (source.isNotBlank() && com.music.spotui.data.preferences.PlayerSourceLinePref.shown) Text(
+                if (source.isNotBlank() && com.music.spotui.data.preferences.PlayerSourceLinePref.shown && !expressiveLook) Text(
                     text = source,
                     color = com.music.spotui.ui.theme.AppMuted,
                     fontSize = 11.sp,
@@ -1561,9 +1660,10 @@ fun PlayerConnectRow(
             Box {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_share),
-                    tint = Color.White,
+                    tint = if (expressiveLook) scheme.onSurface else Color.White,
                     modifier = Modifier
                         .size(com.music.spotui.ui.components.MinTouch)
+                        .then(if (expressiveLook) Modifier.background(scheme.surfaceContainerHigh.copy(alpha = 0.85f), CircleShape) else Modifier)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -1603,10 +1703,11 @@ fun PlayerConnectRow(
             Icon(
                 // Official queue glyph: a short line over stacked wide ones.
                 imageVector = PlayerIcons.queue,
-                tint = Color.White,
+                tint = if (expressiveLook) scheme.onSurface else Color.White,
                 modifier = Modifier
                     .size(com.music.spotui.ui.components.MinTouch)
                     .then(if (queueEnabled) Modifier else Modifier.alpha(0.3f))
+                    .then(if (expressiveLook) Modifier.background(scheme.surfaceContainerHigh.copy(alpha = 0.85f), CircleShape) else Modifier)
                     .clickable(
                         enabled = queueEnabled,
                         interactionSource = remember { MutableInteractionSource() },
@@ -1705,10 +1806,10 @@ fun nowPlayingSong(playerViewModel: PlayerViewModel): SongsModel {
  * saved (green check), a tap opens "Saved in" to add it to playlists or remove it.
  */
 @Composable
-fun AddButton(song: () -> SongsModel, liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch: androidx.compose.ui.unit.Dp = size, onLike: () -> Unit) {
+fun AddButton(song: () -> SongsModel, liked: Boolean, size: androidx.compose.ui.unit.Dp = 28.dp, touch: androidx.compose.ui.unit.Dp = size, heart: Boolean = false, onLike: () -> Unit) {
     // A Live Radio station: the same button saves it as a radio favorite (no Spotify "Saved in" sheet).
     if (com.music.spotui.radio.RadioPlayer.isActive()) {
-        LikeButton(liked = com.music.spotui.radio.RadioPlayer.likedOr(liked), size = size, touch = touch) { onLike() }
+        LikeButton(liked = com.music.spotui.radio.RadioPlayer.likedOr(liked), size = size, touch = touch, heart = heart) { onLike() }
         return
     }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1746,7 +1847,7 @@ fun AddButton(song: () -> SongsModel, liked: Boolean, size: androidx.compose.ui.
         )
         return
     }
-    LikeButton(liked = saved, size = size, touch = touch) {
+    LikeButton(liked = saved, size = size, touch = touch, heart = heart) {
         if (saved) savedIn = song() else {
             onLike()
             android.widget.Toast.makeText(context, context.getString(R.string.snackbar_added_to_liked_songs), android.widget.Toast.LENGTH_SHORT).show()

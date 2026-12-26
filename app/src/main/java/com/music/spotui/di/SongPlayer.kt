@@ -1992,7 +1992,7 @@ object SongPlayer {
                         val deadline = SystemClock.elapsedRealtime() + HANDOFF_ATTEMPT_MS
                         while (position == null && current() && SystemClock.elapsedRealtime() < deadline) {
                             attempt++
-                            val (pos, why): Pair<Long?, String> = transportLock.withLock {
+                            val (pos, why) = transportLock.withLock {
                                 val spotify = MyspotiRuntime.spotify.player
                                 val state = api.player.state.value
                                 // Re-match on the state now playing our pick: ownership is

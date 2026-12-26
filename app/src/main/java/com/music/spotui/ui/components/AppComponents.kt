@@ -320,7 +320,10 @@ fun MiniPlayer() {
                         Box(
                             Modifier.size(52.dp)
                                 .then(
-                                    if (page == 1) Modifier.clickable {
+                                    if (page == 1) Modifier.clickable(
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
                                         if (songPlayingState) {
                                             SongPlayer.pause()
                                             vm.updateSongState(songCoverUri, songTitle, songSinger, false, songId, vm.currentSongIndex.value, vm.currentSongAlbum.value)
@@ -351,7 +354,9 @@ fun MiniPlayer() {
                             }
                             Box(Modifier.size(44.dp).clip(CircleShape)) {
                                 GlideImage(
-                                    modifier = Modifier.size(44.dp),
+                                    // The clip must be on the GlideImage itself: on the parent
+                                    // Box it does not cut the AndroidView's square corners.
+                                    modifier = Modifier.size(44.dp).clip(CircleShape),
                                     model = m.cover,
                                     contentScale = ContentScale.Crop,
                                     failure = placeholder(R.drawable.placeholder),

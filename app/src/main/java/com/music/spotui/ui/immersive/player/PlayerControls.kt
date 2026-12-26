@@ -608,11 +608,20 @@ private fun PlaybackQualityBadge(
     }
     val codec = stream?.codec.orEmpty()
     val mime = stream?.mimeType.orEmpty()
+    // What the player actually decoded: an extension may declare only the container
+    // ("audio/mp4") for a DASH Atmos stream, and the declared fields alone then miss it
+    // (the manifest below would call it Lossless). The format is read fresh on every
+    // pass, like Stats for nerds reads it.
+    val format = if (localTrack != null) com.music.spotui.di.LocalPlayer.audioFormat() else null
+    val formatMime = format?.sampleMimeType.orEmpty()
+    val formatCodecs = format?.codecs.orEmpty()
     // An Atmos stream is not "Lossless" — a DASH manifest alone would call every manifest
     // stream lossless. JOC codecs carry Atmos only, "ec-3" is how an Atmos answer announces
     // itself here, and a source may simply say Atmos in what it declared.
     val isAtmos = codec.contains("joc", true) || codec.equals("ec-3", true) ||
-        mime.contains("joc", true) || sourceLabel.contains("atmos", true) ||
+        mime.contains("joc", true) || formatMime.contains("joc", true) ||
+        formatCodecs.contains("joc", true) || formatCodecs.equals("ec-3", true) ||
+        sourceLabel.contains("atmos", true) ||
         stream?.source?.contains("atmos", true) == true
     if (isAtmos) {
         QualityBadgeRow(

@@ -1970,46 +1970,89 @@ object SongPlayer {
                         }
                     },
                     awaitPlaying = {
+                        // Only a state that is ours to take: accepting one while the request
+                        // was no longer current matched a stale state, and the handoff then
+                        // failed its identity check against the playing one for good.
                         matched = kotlinx.coroutines.withTimeoutOrNull(HANDOFF_START_WAIT_MS) {
                             api.player.state.first { s ->
-                                !current() || (s != null && (continueCurrent || s !== before) && s.item?.uri == uri && !s.isPaused && !s.isBuffering)
+                                current() && s != null && (continueCurrent || s !== before) && s.item?.uri == uri && !s.isPaused && !s.isBuffering
                             }
                         }
                         matched != null
                     },
                     handoff = { answer ->
-                        transportLock.withLock {
-                            val spotify = MyspotiRuntime.spotify.player
-                            val state = api.player.state.value
-                            if (!current() || state == null || !sameItem(matched, state) || state.isPaused || state.isBuffering ||
-                                NativeAudio.skipInFlight || pendingSkips != 0 ||
-                                !Extensions.canUseAudioAnswer(answer.stream.providerId)) return@withLock null
-                            val length = state.item?.durationMs ?: return@withLock null
-                            val streamLength = answer.stream.durationMs
-                            if (length <= 0L || state.positionAt(System.currentTimeMillis()) >= length - HANDOFF_END_GUARD_MS ||
-                                (streamLength != null && kotlin.math.abs(streamLength - length) > HANDOFF_END_GUARD_MS)) return@withLock null
-                            val position = kotlinx.coroutines.withTimeoutOrNull(HANDOFF_PAUSE_WAIT_MS) {
-                                try { api.player.pause() }
-                                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (e: Exception) { return@withTimeoutOrNull null }
-                                val paused = api.player.state.first { s ->
-                                    !current() || !sameItem(state, s) || s?.isPaused == true
+                        // One attempt used to be all there was: a transient guard at that
+                        // instant (buffering, a skip in flight, the state republished with a
+                        // new uid, a probe flipping the source inactive) ended the route and
+                        // the song stayed on Spotify. Retry while the request is ours, with
+                        // the reason logged, so a momentary no is not a final one.
+                        var position: Long? = null
+                        var reason = "not attempted"
+                        var attempt = 0
+                        val deadline = SystemClock.elapsedRealtime() + HANDOFF_ATTEMPT_MS
+                        while (position == null && current() && SystemClock.elapsedRealtime() < deadline) {
+                            attempt++
+                            val (pos, why): Pair<Long?, String> = transportLock.withLock {
+                                val spotify = MyspotiRuntime.spotify.player
+                                val state = api.player.state.value
+                                // Re-match on the state now playing our pick: ownership is
+                                // established by current(), and rigid identity with the first
+                                // acknowledgement lost handoffs to a republished state.
+                                if (state != null && state.item?.uri == uri && !state.isPaused && !state.isBuffering) matched = state
+                                val providerUsable = Extensions.canUseAudioAnswer(answer.stream.providerId) ||
+                                    Extensions.audioAnswerProviderRunning(answer.stream.providerId)
+                                val length = state?.item?.durationMs
+                                val streamLength = answer.stream.durationMs
+                                when {
+                                    !current() -> null to "request no longer current"
+                                    state == null -> null to "no Spotify state"
+                                    state.item?.uri != uri -> null to "Spotify on ${state.item?.uri}"
+                                    state.isPaused -> null to "Spotify paused"
+                                    state.isBuffering -> null to "Spotify buffering"
+                                    NativeAudio.skipInFlight || pendingSkips != 0 -> null to "skip in flight"
+                                    !providerUsable -> null to "source ${answer.stream.providerId} no longer usable"
+                                    length == null || length <= 0L -> null to "unknown length"
+                                    state.positionAt(System.currentTimeMillis()) >= length - HANDOFF_END_GUARD_MS -> null to "near the end"
+                                    streamLength != null && kotlin.math.abs(streamLength - length) > HANDOFF_END_GUARD_MS ->
+                                        null to "length mismatch $streamLength vs $length"
+                                    else -> {
+                                        val p = kotlinx.coroutines.withTimeoutOrNull(HANDOFF_PAUSE_WAIT_MS) {
+                                            try { api.player.pause() }
+                                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                            catch (e: Exception) { return@withTimeoutOrNull null }
+                                            val paused = api.player.state.first { s ->
+                                                !current() || s?.item?.uri != uri || s?.isPaused == true
+                                            }
+                                            if (current() && paused?.item?.uri == uri && paused?.isPaused == true &&
+                                                confirmedSpotifySilence(spotify) && current() && providerUsable) {
+                                                api.player.state.value?.takeIf { it.item?.uri == uri && it.isPaused }?.positionMs
+                                            } else null
+                                        }
+                                        if (p != null) {
+                                            p to ""
+                                        } else {
+                                            if (ownsRequest() && api.player.state.value?.item?.uri == uri) {
+                                                // The command may have landed without a timely confirmation. Put
+                                                // Spotify back in charge only if this request still owns transport.
+                                                transport(pullBack = false) { latest ->
+                                                    if (latest() && request == handoffGeneration.get() && session == sessionGen.get() &&
+                                                        spotifyPlaysHere() && api.player.state.value?.item?.uri == uri) api.player.resume()
+                                                }
+                                            }
+                                            null to "pause not confirmed"
+                                        }
+                                    }
                                 }
-                                if (current() && sameItem(state, paused) && paused?.isPaused == true &&
-                                    confirmedSpotifySilence(spotify) && current() && Extensions.canUseAudioAnswer(answer.stream.providerId)) {
-                                    api.player.state.value?.takeIf { sameItem(paused, it) && it.isPaused }?.positionMs
-                                } else null
                             }
-                            if (position == null && ownsRequest() && sameItem(state, api.player.state.value)) {
-                                // The command may have landed without a timely confirmation. Put
-                                // Spotify back in charge only if this request still owns transport.
-                                transport(pullBack = false) { latest ->
-                                    if (latest() && request == handoffGeneration.get() && session == sessionGen.get() &&
-                                        spotifyPlaysHere() && sameItem(state, api.player.state.value)) api.player.resume()
-                                }
+                            position = pos
+                            reason = why
+                            if (position == null) {
+                                AppLog.d("audio: Spotify-first handoff attempt $attempt skipped ($reason)")
+                                kotlinx.coroutines.delay(HANDOFF_ATTEMPT_DELAY_MS)
                             }
-                            position
                         }
+                        if (position == null) AppLog.d("audio: Spotify-first handoff gave up ($reason)")
+                        position
                     },
                     isCurrent = { current() },
                     startLocal = { answer, position ->
@@ -2032,6 +2075,9 @@ object SongPlayer {
     private const val HANDOFF_START_WAIT_MS = 25_000L
     private const val HANDOFF_RESOLVE_WAIT_MS = 25_000L
     private const val HANDOFF_PAUSE_WAIT_MS = 3_000L
+    /** Retries of one handoff while its guards fail transiently; then Spotify keeps the song. */
+    private const val HANDOFF_ATTEMPT_MS = 20_000L
+    private const val HANDOFF_ATTEMPT_DELAY_MS = 750L
     private const val HANDOFF_END_GUARD_MS = 5_000L
     /** First retry after an unanswered source ask; it doubles up to the max below. */
     private const val HANDOFF_RETRY_MIN_MS = 5_000L

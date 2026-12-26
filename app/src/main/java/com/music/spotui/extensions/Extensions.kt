@@ -829,6 +829,15 @@ object Extensions {
     internal fun canUseAudioAnswer(id: String?): Boolean =
         id != null && (id == BuiltinAudioSources.YTM && builtinAudioEligible() || providing(Hook.AUDIO_SOURCE).any { (provider, _) -> provider == id })
 
+    /**
+     * An answer already obtained whose source is still running and enabled, even if a status
+     * probe just marked it inactive ([providing] would exclude it): the answer was given while
+     * it was asked, and a flaky probe must not strand the song on Spotify.
+     */
+    internal fun audioAnswerProviderRunning(id: String?): Boolean =
+        id != null && (id == BuiltinAudioSources.YTM && builtinAudioEligible() ||
+            runtimes[id]?.let { _registry.value.find(id)?.enabled == true && !it.closed && it.provides(Hook.AUDIO_SOURCE) } == true)
+
     /** The audio-source extensions on at launch are still being started. */
     fun starting(): Boolean = !audioStarted.isCompleted
 

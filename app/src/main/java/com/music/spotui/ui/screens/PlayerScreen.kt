@@ -598,12 +598,11 @@ fun PlayerScreen(navController: NavController) {
                         Box(
                             Modifier
                                 .padding(horizontal = coverInset)
-                                .aspectRatio(1f)
-                                .shadow(20.dp, RoundedCornerShape(28.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
                                 // The plate is part of the artwork: it fades, slides and pulses
                                 // with the cover over it (incl. the cross-fade to a Canvas clip,
-                                // which hides both) instead of staying as an opaque card.
+                                // which hides both) instead of staying as an opaque card. The
+                                // layer must wrap shadow+background (first in the chain), or
+                                // they paint outside it at full alpha.
                                 .graphicsLayer {
                                     val shown = 1f - canvasProgress.value
                                     val slideFrac = if (page == 1) classicSlideX.value else 0f
@@ -614,7 +613,10 @@ fun PlayerScreen(navController: NavController) {
                                     val beat = if (page == 1) 1f + 0.025f * (mixPulse?.level() ?: 0f) else 1f
                                     val grow = (1f + (1f - shown) * 0.06f) * beat * (1f - 0.06f * kotlin.math.abs(slideFrac))
                                     scaleX = grow; scaleY = grow
-                                },
+                                }
+                                .aspectRatio(1f)
+                                .shadow(20.dp, RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp)),
                         )
                     }
                     GlideImage(

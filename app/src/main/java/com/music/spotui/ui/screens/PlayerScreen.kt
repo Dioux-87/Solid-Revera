@@ -219,11 +219,12 @@ fun PlayerScreen(navController: NavController) {
     // palette above drives the seek wave and the play button (the dynamic primary until the
     // cover's colours land, and in every other look).
     val accentBase = (tintColor ?: coverColor.takeIf { it != AppBackground })?.takeIf { it != Palette.NEUTRAL }
-    val coverAccent by androidx.compose.animation.animateColorAsState(
-        if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else MaterialTheme.colorScheme.primary,
-        androidx.compose.animation.core.tween(450),
-        label = "coverAccent",
-    )
+    // Computed directly, not via Animatable: the animated colour arrived transparent here
+    // (every accent-painted element vanished: seek wave, knob, badge, device glyph).
+    val schemePrimary = MaterialTheme.colorScheme.primary
+    val coverAccent = androidx.compose.runtime.remember(accentBase, expressiveLook) {
+        if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else schemePrimary
+    }
     // A real crossfade (see SongBlend): the cover and the backdrop go from the outgoing song to
     // this one with the fade's progress, the words and times switch once, half way.
     val blend = com.music.spotui.ui.components.rememberSongBlend()
@@ -1081,7 +1082,7 @@ fun PlayerTopBar(
     ) {
         Icon(modifier = Modifier
             .size(com.music.spotui.ui.components.MinTouch)
-            .then(if (expressiveLook) Modifier.background(if (accent != null) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.8f) else scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
+            .then(if (expressiveLook) Modifier.background(if (accent != null && accent.alpha > 0.9f) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.8f) else scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -1130,7 +1131,7 @@ fun PlayerTopBar(
             tint = Color.White,
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
-                .then(if (expressiveLook) Modifier.background(if (accent != null) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.8f) else scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
+                .then(if (expressiveLook) Modifier.background(if (accent != null && accent.alpha > 0.9f) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.8f) else scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -1381,9 +1382,10 @@ fun PlayerInfo(
                         // The quality badge (Atmos/Lossless/Hi-Res) as a filled tonal pill
                         // inside the outlined source chip; both open the same sheets.
                         if (badge != null) {
-                            val badgeOn = if (accent != null) (if (accent.luminance() > 0.45f) Color.Black else Color.White) else scheme.onSecondaryContainer
+                            val badgeFill = accent?.takeIf { it.alpha > 0.9f }
+                            val badgeOn = if (badgeFill != null) (if (badgeFill.luminance() > 0.45f) Color.Black else Color.White) else scheme.onSecondaryContainer
                             Row(
-                                Modifier.clip(RoundedCornerShape(50)).background(accent ?: scheme.secondaryContainer)
+                                Modifier.clip(RoundedCornerShape(50)).background(badgeFill ?: scheme.secondaryContainer)
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1527,7 +1529,7 @@ fun SpotifySeekBar(
             // The Expressive bar (Echo's): only the played stretch ripples — a small, tight
             // sine flowing while playing — the rest is a straight dim line, and the knob sits
             // where the wave hands over to the line. Both wear the cover's accent.
-            val accentColor = accent ?: seekScheme.primary
+            val accentColor = accent?.takeIf { it.alpha > 0.9f } ?: seekScheme.primary
             val rest = seekScheme.onSurface.copy(alpha = 0.35f)
             val strokeW = 2.5.dp.toPx()
             val amp = size.height * 0.16f
@@ -1544,18 +1546,18 @@ fun SpotifySeekBar(
                 androidx.compose.ui.graphics.StrokeCap.Round,
             )
             if (f > 0f) {
-                val played = androidx.compose.ui.graphics.Path()
-                played.moveTo(0f, waveY(0f))
+                // Drawn as short line segments (the same primitive as the straight rest):
+                // a stroked Path arrived invisible here.
+                var px = 0f
+                var py = waveY(0f)
                 var x = 2.dp.toPx()
                 while (x < playX) {
-                    played.lineTo(x, waveY(x))
+                    val ny = waveY(x)
+                    drawLine(accentColor, androidx.compose.ui.geometry.Offset(px, py), androidx.compose.ui.geometry.Offset(x, ny), strokeW, androidx.compose.ui.graphics.StrokeCap.Round)
+                    px = x; py = ny
                     x += 2.dp.toPx()
                 }
-                played.lineTo(playX, waveY(playX))
-                drawPath(
-                    played, accentColor,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
+                drawLine(accentColor, androidx.compose.ui.geometry.Offset(px, py), androidx.compose.ui.geometry.Offset(playX, waveY(playX)), strokeW, androidx.compose.ui.graphics.StrokeCap.Round)
             }
             drawCircle(
                 accentColor,
@@ -1601,7 +1603,13 @@ private fun vividCoverAccent(c: Color): Color {
     // barely tinted, so tracks looked unchanged).
     if (hsv[1] > 0.08f) hsv[1] = hsv[1].coerceAtLeast(0.5f)
     hsv[2] = hsv[2].coerceIn(0.58f, 0.88f)
-    return Color(android.graphics.Color.HSVToColor(0xFF000000.toInt(), hsv))
+    val argb = android.graphics.Color.HSVToColor(0xFF000000.toInt(), hsv)
+    return Color(
+        red = ((argb shr 16) and 0xFF) / 255f,
+        green = ((argb shr 8) and 0xFF) / 255f,
+        blue = (argb and 0xFF) / 255f,
+        alpha = 1f,
+    )
 }
 
 @Composable
@@ -1623,7 +1631,7 @@ fun PlayerFull(
     // the play button in the middle is already the scheme's primary there.
     val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val scheme = MaterialTheme.colorScheme
-    val transportFill = if (expressiveLook && accent != null) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.85f) else scheme.surfaceContainerHigh.copy(alpha = 0.85f)
+    val transportFill = if (expressiveLook && accent != null && accent.alpha > 0.9f) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.85f) else scheme.surfaceContainerHigh.copy(alpha = 0.85f)
     val prevKickX = remember { androidx.compose.animation.core.Animatable(0f) }
     val nextKickX = remember { androidx.compose.animation.core.Animatable(0f) }
 
@@ -1673,7 +1681,7 @@ fun PlayerFull(
                 }
             ,
             tint = if (shuffle || smartOn){
-                if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.AppAccent
+                if (expressiveLook && accent != null && accent.alpha > 0.9f) accent else com.music.spotui.ui.theme.AppAccent
             }
             else{
                 if (expressiveLook) scheme.onSurface else Color.White
@@ -1777,7 +1785,7 @@ fun PlayerFull(
                 .size(28.dp)
             ,
             tint = if (repeat){
-                if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.AppAccent
+                if (expressiveLook && accent != null && accent.alpha > 0.9f) accent else com.music.spotui.ui.theme.AppAccent
             }
             else{
                 if (expressiveLook) scheme.onSurface else Color.White
@@ -1830,7 +1838,7 @@ fun PlayerConnectRow(
             Icon(
                 // What plays: a phone for this phone, a speaker, a computer… (as the label says).
                 imageVector = com.music.spotui.ui.components.activeDeviceIcon(),
-                tint = if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.AppAccent,
+                tint = if (expressiveLook) accent?.takeIf { it.alpha > 0.9f } ?: com.music.spotui.ui.theme.AppAccent else com.music.spotui.ui.theme.AppAccent,
                 modifier = Modifier.size(24.dp),
                 contentDescription = stringResource(R.string.mr_user_route_category_name),
             )

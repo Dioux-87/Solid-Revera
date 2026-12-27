@@ -226,7 +226,8 @@ fun PlayerScreen(navController: NavController) {
     // Expressive in the system light theme: the page goes light (scheme surfaces, dark text)
     // instead of the cover-tinted dark gradient every other look keeps — light controls on
     // the dark gradient read as a mismatch (reported).
-    val expressiveLight = expressiveLook && !androidx.compose.foundation.isSystemInDarkTheme()
+    val expressiveLight = expressiveLook && !androidx.compose.foundation.isSystemInDarkTheme() &&
+        !app.myspoti.power.EnergySettings.oledBlack
     val pageFgMuted = if (expressiveLight) pageScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
     val coverAccent = androidx.compose.runtime.remember(accentBase, expressiveLook) {
         if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else schemePrimary
@@ -1483,7 +1484,7 @@ private fun ElapsedLabel(playing: Boolean, override: Long?, position: () -> Long
     // Seek while paused: pick the new position up as soon as it changes.
     LaunchedEffect(override, position) { if (override == null) now = position() }
     val timeColor = if (com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE &&
-        !androidx.compose.foundation.isSystemInDarkTheme()
+        !androidx.compose.foundation.isSystemInDarkTheme() && !app.myspoti.power.EnergySettings.oledBlack
     ) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
     Text(text = format(override ?: now), color = timeColor, fontSize = 13.sp, lineHeight = 14.sp)
 }

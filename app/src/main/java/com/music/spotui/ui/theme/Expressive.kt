@@ -39,10 +39,14 @@ fun systemDarkTheme(context: Context): Boolean =
 
 /**
  * The dynamic scheme from the wallpaper (Android 12+), else the M3 baseline scheme:
- * light or dark following the system theme ([dark] defaults to the configuration's).
+ * light or dark following the system theme ([dark] defaults to the configuration's,
+ * with the AMOLED pure-black page forcing dark — see SpotuiTheme).
  */
 @OptIn(ExperimentalMaterial3Api::class)
-fun buildExpressiveScheme(context: Context, dark: Boolean = systemDarkTheme(context)): ColorScheme =
+fun buildExpressiveScheme(
+    context: Context,
+    dark: Boolean = systemDarkTheme(context) || app.myspoti.power.EnergySettings.oledBlack,
+): ColorScheme =
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (dark) darkColorScheme() else lightColorScheme()

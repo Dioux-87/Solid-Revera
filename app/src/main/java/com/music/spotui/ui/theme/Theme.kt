@@ -78,8 +78,10 @@ fun SpotuiTheme(
     val expressive = com.music.spotui.data.preferences.LookPref.look == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val context = androidx.compose.ui.platform.LocalContext.current
     // The Expressive look follows the system theme: light scheme by day, dark scheme by night
-    // (the Classic and Immersive looks keep their always-dark palettes).
-    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    // (the Classic and Immersive looks keep their always-dark palettes). The AMOLED pure-black
+    // page overrides the system: its dark text on black would vanish, so AMOLED forces dark.
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme() ||
+        app.myspoti.power.EnergySettings.oledBlack
     val expressiveScheme = androidx.compose.runtime.remember(configuration, expressive, systemDark) {
         if (expressive) buildExpressiveScheme(context, systemDark) else null
     }

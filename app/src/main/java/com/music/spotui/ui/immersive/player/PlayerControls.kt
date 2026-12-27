@@ -358,7 +358,7 @@ internal fun CurrentLyricLine(
     // Expressive in the system light theme the strip sits on the light page: dark lyric colours
     // (the immersive player keeps white over its dark artwork).
     val lyricLight = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE &&
-        !androidx.compose.foundation.isSystemInDarkTheme()
+        !androidx.compose.foundation.isSystemInDarkTheme() && !app.myspoti.power.EnergySettings.oledBlack
     val lyricScheme = androidx.compose.material3.MaterialTheme.colorScheme
     val lyricFg = if (lyricLight) lyricScheme.onSurface else Color.White
     val lyricFg92 = if (lyricLight) lyricScheme.onSurface else Color.White.copy(alpha = 0.92f)

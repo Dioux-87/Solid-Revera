@@ -219,6 +219,8 @@ fun MiniPlayer() {
 
     // A new song cross-fades the card's colour instead of snapping to it.
     val animatedTint by androidx.compose.animation.animateColorAsState(tint, androidx.compose.animation.core.tween(400), label = "miniTint")
+    // Expressive: the ring and progress line wear the cover's colour (lightened to read).
+    val miniAccent = if (expressiveMini) androidx.compose.ui.graphics.lerp(animatedTint, Color.White, 0.4f) else scheme.primary
     // A real crossfade (see SongBlend): cover and colour go from the outgoing song to this one with
     // the fade's progress; the words and the progress line switch once, half way.
     val blend = rememberSongBlend()
@@ -349,7 +351,7 @@ fun MiniPlayer() {
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
                                     )
                                     drawArc(
-                                        color = scheme.primary,
+                                        color = miniAccent,
                                         startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
                                     )
@@ -552,7 +554,7 @@ fun MiniPlayer() {
             val dur = (o?.song?.durationMs ?: SongPlayer.getDuration()).toFloat()
             val p = if (dur > 0f) ((o?.positionMs() ?: SongPlayer.getCurrentPosition()) / dur).coerceIn(0f, 1f) else 0f
             drawRect(if (expressiveMini) scheme.onSurface.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.25f))
-            drawRect(if (expressiveMini) scheme.primary else Color.White, size = size.copy(width = size.width * p))
+            drawRect(if (expressiveMini) miniAccent else Color.White, size = size.copy(width = size.width * p))
         }
     }
 }

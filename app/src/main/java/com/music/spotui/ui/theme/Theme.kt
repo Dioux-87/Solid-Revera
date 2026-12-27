@@ -77,8 +77,11 @@ fun SpotuiTheme(
     // getters, which the Classic screens read instead of the scheme.
     val expressive = com.music.spotui.data.preferences.LookPref.look == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val context = androidx.compose.ui.platform.LocalContext.current
-    val expressiveScheme = androidx.compose.runtime.remember(configuration, expressive) {
-        if (expressive) buildExpressiveScheme(context) else null
+    // The Expressive look follows the system theme: light scheme by day, dark scheme by night
+    // (the Classic and Immersive looks keep their always-dark palettes).
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val expressiveScheme = androidx.compose.runtime.remember(configuration, expressive, systemDark) {
+        if (expressive) buildExpressiveScheme(context, systemDark) else null
     }
     // Expressive: the accents follow the playing cover — the same vivid colour the player
     // paints with (Palette.coverAccentState, published by the mini player and the player),
@@ -123,15 +126,16 @@ fun SpotuiTheme(
                 window.attributes = attrs.apply { preferredRefreshRate = policy.displayRefreshCap; preferredDisplayModeId = modeId }
             }
             window.statusBarColor = Color.Transparent.toArgb()
-            // White icons on the dark palette.
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            // Icon tint follows the page: white icons on dark, dark icons on the Expressive light scheme.
+            val lightBars = expressive && !systemDark
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightBars
             // B19: the navigation bar was left to the system — a white band under the always-dark
             // UI (reported in the modal sheets, where the bar was opaque) with dark icons on it.
             window.navigationBarColor = Color.Transparent.toArgb()
             // Without this Android lays its own translucent scrim on a transparent bar (API 29+),
             // which showed as a differently coloured strip under the full-screen Canvas.
             if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = lightBars
             // Behind the first frame and under overscroll: the palette's page colour.
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(AppBackground.toArgb()))
         }

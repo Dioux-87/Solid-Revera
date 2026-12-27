@@ -8,6 +8,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,10 +21,10 @@ import androidx.compose.ui.unit.sp
 
 /*
  * The Expressive look (Settings > Display): the Classic screens in a Material 3 Expressive /
- * Material You theme — the wallpaper's own colours (Android 12+ dynamic colour, a baseline dark
+ * Material You theme — the wallpaper's own colours (Android 12+ dynamic colour, a baseline
  * scheme before that), much rounder shapes and the system font on the expressive type scale.
- * Dark always: the wallpaper supplies the hue, the scheme supplies dark tones (like every
- * Material dark theme), so the Classic screens' assumptions hold unchanged.
+ * Light or dark following the system theme: the wallpaper supplies the hue and the scheme
+ * supplies the matching light or dark tones.
  *
  * The colour getters in Color.kt read [ExpressiveScheme.current] outside composition, so the
  * scheme lives here as state: SpotuiTheme recomputes it per configuration (a new wallpaper
@@ -30,11 +32,20 @@ import androidx.compose.ui.unit.sp
  * from the application context stands in.
  */
 
-/** The dynamic dark scheme from the wallpaper (Android 12+), else the M3 baseline dark scheme. */
+/** Whether the system theme is dark, from the configuration (the fallback before composition). */
+fun systemDarkTheme(context: Context): Boolean =
+    context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+/**
+ * The dynamic scheme from the wallpaper (Android 12+), else the M3 baseline scheme:
+ * light or dark following the system theme ([dark] defaults to the configuration's).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
-fun buildExpressiveScheme(context: Context): ColorScheme =
-    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) dynamicDarkColorScheme(context)
-    else darkColorScheme()
+fun buildExpressiveScheme(context: Context, dark: Boolean = systemDarkTheme(context)): ColorScheme =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (dark) darkColorScheme() else lightColorScheme()
 
 /** The scheme the Expressive look is drawn with right now; see the file note. */
 object ExpressiveScheme {

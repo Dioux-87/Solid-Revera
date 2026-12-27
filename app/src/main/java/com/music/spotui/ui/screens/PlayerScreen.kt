@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -214,6 +215,15 @@ fun PlayerScreen(navController: NavController) {
         if (songCoverUri.isNotBlank()) Palette().extractFirstColorFromImageUrl(context, songCoverUri) { tintColor = it }
     }
     val backdropColor by androidx.compose.animation.animateColorAsState(tintColor ?: coverColor, androidx.compose.animation.core.tween(450), label = "backdrop")
+    // Expressive: the player's theme colours follow the cover — a brightened swatch from the
+    // palette above drives the seek wave and the play button (the dynamic primary until the
+    // cover's colours land, and in every other look).
+    val accentBase = (coverColor.takeIf { it != AppBackground } ?: tintColor)?.takeIf { it != Palette.NEUTRAL }
+    val coverAccent by androidx.compose.animation.animateColorAsState(
+        if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else MaterialTheme.colorScheme.primary,
+        androidx.compose.animation.core.tween(450),
+        label = "coverAccent",
+    )
     // A real crossfade (see SongBlend): the cover and the backdrop go from the outgoing song to
     // this one with the fade's progress, the words and times switch once, half way.
     val blend = com.music.spotui.ui.components.rememberSongBlend()
@@ -735,6 +745,8 @@ fun PlayerScreen(navController: NavController) {
                         }
                     },
                     waveSeed = displayedTrackId.hashCode(),
+                    playing = songPlayingState,
+                    accent = coverAccent,
                     onDrag = { isDragging = true; dragValue = it },
                     onRelease = {
                         val target = (dragValue * mv.duration()).toLong()
@@ -770,6 +782,7 @@ fun PlayerScreen(navController: NavController) {
                     queueSongs,
                     compact = shortWindow,
                     onStepAnim = classicStepAnim,
+                    accent = coverAccent,
                 )
 
                 PlayerConnectRow(
@@ -1435,8 +1448,12 @@ fun SpotifySeekBar(
     onDrag: (Float) -> Unit,
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Seeds the Expressive waveform's bar heights (the track's identity); unused otherwise. */
+    /** Seeds the Expressive waveform's swells (the track's identity); unused otherwise. */
     waveSeed: Int = 0,
+    /** Expressive: the wave flows only while playing (paused, it rests). */
+    playing: Boolean = false,
+    /** Expressive: the cover-derived accent; null keeps the scheme's primary. */
+    accent: Color? = null,
 ) {
     var widthPx by remember { mutableStateOf(1f) }
     val seekDescription = stringResource(R.string.playback_seek_description)
@@ -1444,6 +1461,7 @@ fun SpotifySeekBar(
     // draw below cannot read the theme.
     val expressiveSeek = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val seekScheme = MaterialTheme.colorScheme
+    val waveClock = com.music.spotui.ui.components.rememberFrameClock(playing && expressiveSeek, fps = 30)
     // Read only in semantics: playback ticks do not recompose the player.
     // Whole percent updates also avoid publishing a new semantic value every frame.
     val semanticProgress = remember(fraction) {
@@ -1487,25 +1505,39 @@ fun SpotifySeekBar(
         val y = size.height / 2
         val f = fraction().coerceIn(0f, 1f)
         if (expressiveSeek) {
-            // The Expressive bar is a waveform: seeded bars across the width, the played ones
-            // in the primary, the rest dimmed (Echo's undulating seek bar). No thumb: the
-            // playhead is where the colours change.
-            val barW = 2.5.dp.toPx()
-            val step = barW + 2.dp.toPx()
-            val count = (size.width / step).toInt().coerceAtLeast(1)
-            val maxBarH = size.height * 0.82f
-            val minBarH = size.height * 0.16f
+            // The Expressive bar is a flowing sine wave (Echo's animated seek): seeded swells
+            // ride along it, the played stretch and the knob wear the cover's accent, the rest
+            // is dimmed. The phase advances on the wave clock while playing (frozen in pause).
+            val accentColor = accent ?: seekScheme.primary
             val rest = seekScheme.onSurface.copy(alpha = 0.3f)
-            val playedBars = (f * count).toInt()
-            for (i in 0 until count) {
-                val h = minBarH + (maxBarH - minBarH) * waveHeight01(waveSeed, i)
-                drawRoundRect(
-                    color = if (f > 0f && i <= playedBars) seekScheme.primary else rest,
-                    topLeft = androidx.compose.ui.geometry.Offset(i * step, y - h / 2),
-                    size = androidx.compose.ui.geometry.Size(barW, h),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2),
-                )
+            val strokeW = 2.5.dp.toPx()
+            val ampMax = size.height * 0.34f
+            val ampMin = size.height * 0.08f
+            val phase = (waveClock.value / 1_000_000_000f) * 2.4f
+            val waves = (size.width / 24.dp.toPx()).coerceAtLeast(4f)
+            fun waveY(x: Float): Float {
+                val u = if (size.width > 0f) x / size.width else 0f
+                val env = ampMin + (ampMax - ampMin) * waveHeight01(waveSeed, (u * 36f).toInt())
+                return y + env * kotlin.math.sin(u * waves * 2f * Math.PI.toFloat() - phase)
             }
+            val step = 3.dp.toPx()
+            val playX = size.width * f
+            val restPath = androidx.compose.ui.graphics.Path()
+            val playPath = androidx.compose.ui.graphics.Path()
+            restPath.moveTo(0f, waveY(0f))
+            if (f > 0f) playPath.moveTo(0f, waveY(0f))
+            var x = step
+            while (x < size.width) {
+                restPath.lineTo(x, waveY(x))
+                if (x <= playX) playPath.lineTo(x, waveY(x))
+                x += step
+            }
+            restPath.lineTo(size.width, waveY(size.width))
+            if (f > 0f) playPath.lineTo(playX, waveY(playX))
+            val waveStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawPath(restPath, rest, style = waveStyle)
+            if (f > 0f) drawPath(playPath, accentColor, style = waveStyle)
+            drawCircle(accentColor, radius = 6.dp.toPx(), center = androidx.compose.ui.geometry.Offset(playX, waveY(playX)))
         } else {
             // Official: a hairline track and a small knob (the old one was thicker and bigger).
             val track = 2.dp.toPx()
@@ -1533,6 +1565,19 @@ private fun waveHash01(seed: Int, i: Int): Float {
     return (x ushr 8).toFloat() / 16777216f
 }
 
+/**
+ * A cover colour made into the Expressive player's accent (Echo tints its transport from the
+ * artwork): same hue, lifted to a brightness that reads on the dark player, with a floor of
+ * saturation so a muted cover still tints.
+ */
+private fun vividCoverAccent(c: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV((c.red * 255f).toInt(), (c.green * 255f).toInt(), (c.blue * 255f).toInt(), hsv)
+    hsv[1] = hsv[1].coerceAtLeast(0.18f)
+    hsv[2] = hsv[2].coerceIn(0.55f, 0.85f)
+    return Color(android.graphics.Color.HSVToColor(0xFF000000.toInt(), hsv))
+}
+
 @Composable
 fun PlayerFull(
     songPlayingState: Boolean,
@@ -1543,6 +1588,8 @@ fun PlayerFull(
     queueSongs: List<SongsModel>,
     compact: Boolean = false,
     onStepAnim: (Int) -> Unit = {},
+    /** Expressive: the cover-derived accent for the play button and the active glyphs. */
+    accent: Color? = null,
 ) {
     val smartOn = SmartShuffle.on.value != null && SmartShuffle.on.value == SongPlayer.nowPlaying.value.contextUri
     val smartScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -1600,7 +1647,7 @@ fun PlayerFull(
                 }
             ,
             tint = if (shuffle || smartOn){
-                com.music.spotui.ui.theme.AppAccent
+                if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.AppAccent
             }
             else{
                 if (expressiveLook) scheme.onSurface else Color.White
@@ -1660,13 +1707,13 @@ fun PlayerFull(
                     }
                 }
                 .clip(CircleShape)
-                .background(com.music.spotui.ui.theme.playerPlayFill())
+                .background(if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.playerPlayFill())
             ,
             contentAlignment = Alignment.Center
         ) {
             com.music.spotui.ui.components.PlayPauseIcon(
                 modifier = Modifier.size(36.dp),
-                tint = com.music.spotui.ui.theme.playerPlayTint(),
+                tint = if (expressiveLook && accent != null) (if (accent.luminance() > 0.45f) Color.Black else Color.White) else com.music.spotui.ui.theme.playerPlayTint(),
                 playing = songPlayingState,
                 contentDescription = stringResource(if (songPlayingState) R.string.notif_action_pause else R.string.notif_action_play))
         }
@@ -1704,7 +1751,7 @@ fun PlayerFull(
                 .size(28.dp)
             ,
             tint = if (repeat){
-                com.music.spotui.ui.theme.AppAccent
+                if (expressiveLook && accent != null) accent else com.music.spotui.ui.theme.AppAccent
             }
             else{
                 if (expressiveLook) scheme.onSurface else Color.White

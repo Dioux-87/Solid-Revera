@@ -219,8 +219,14 @@ fun MiniPlayer() {
 
     // A new song cross-fades the card's colour instead of snapping to it.
     val animatedTint by androidx.compose.animation.animateColorAsState(tint, androidx.compose.animation.core.tween(400), label = "miniTint")
-    // Expressive: the ring and progress line wear the cover's colour (lightened to read).
-    val miniAccent = if (expressiveMini) androidx.compose.ui.graphics.lerp(animatedTint, Color.White, 0.55f) else scheme.primary
+    // Expressive: the ring and progress line wear the exact colour the player does — the
+    // vivid cover accent, not a washed lerp toward white.
+    val miniAccent = if (expressiveMini && tint != Palette.NEUTRAL) Palette.vividAccent(animatedTint) else scheme.primary
+    // Publish the same accent for the theme: the selected bottom tab and the top pills
+    // follow it (see SpotuiTheme); a cover without a colour withdraws it.
+    androidx.compose.runtime.SideEffect {
+        if (expressiveMini) Palette.publishCoverAccent(if (tint != Palette.NEUTRAL) Palette.vividAccent(tint) else null)
+    }
     // A real crossfade (see SongBlend): cover and colour go from the outgoing song to this one with
     // the fade's progress; the words and the progress line switch once, half way.
     val blend = rememberSongBlend()

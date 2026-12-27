@@ -3,6 +3,7 @@ package com.music.spotui.di
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.palette.graphics.Palette
@@ -29,6 +30,19 @@ class Palette {
         fun cachedFirst(imageUrl: String): Color? = colors["1|$imageUrl"]
 
         /**
+         * The current song's cover accent (the vivid swatch the Expressive player paints
+         * with), published by whoever extracted it — the mini player or the player — so the
+         * theme can carry the same colour to the selected bottom tab and the top pills.
+         * Null when the track has no cover colour: the theme then keeps its dynamic scheme.
+         */
+        val coverAccentState = mutableStateOf<Color?>(null)
+
+        fun publishCoverAccent(c: Color?) {
+            // An accent that arrives transparent paints nothing (see vividAccent).
+            coverAccentState.value = if (c != null && c.alpha > 0.9f) c else null
+        }
+
+        /**
          * The first colour carries white text and icons (the mini player, the player's gradient). A
          * cover with no dark swatch gave its dominant colour, a pale yellow or pink the white text
          * vanished on: darkened, same hue, until white reads on it.
@@ -41,6 +55,26 @@ class Palette {
                 out = androidx.compose.ui.graphics.lerp(c, Color.Black, t)
             }
             return out
+        }
+
+        /**
+         * A cover colour made into an accent (the expressive player's vivid swatch): same hue,
+         * saturation floored so muted covers still tint, brightness lifted to read on dark.
+         * Built channel by channel with alpha 1: an accent that arrives transparent paints
+         * nothing (reported: seek wave, badge and device glyph all vanished).
+         */
+        internal fun vividAccent(c: Color): Color {
+            val hsv = FloatArray(3)
+            android.graphics.Color.RGBToHSV((c.red * 255f).toInt(), (c.green * 255f).toInt(), (c.blue * 255f).toInt(), hsv)
+            if (hsv[1] > 0.08f) hsv[1] = hsv[1].coerceAtLeast(0.5f)
+            hsv[2] = hsv[2].coerceIn(0.58f, 0.88f)
+            val argb = android.graphics.Color.HSVToColor(0xFF000000.toInt(), hsv)
+            return Color(
+                red = ((argb shr 16) and 0xFF) / 255f,
+                green = ((argb shr 8) and 0xFF) / 255f,
+                blue = (argb and 0xFF) / 255f,
+                alpha = 1f,
+            )
         }
 
         /** White on a colour of this luminance has a contrast ratio of about 5.5:1. */

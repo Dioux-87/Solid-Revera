@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
@@ -353,7 +354,14 @@ private fun HomePill(label: String, selected: Boolean = false, shape: androidx.c
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(text = label, color = if (selected) Color.Black else AppText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        // Selected: the accent fill (the cover's colour in the Expressive look), with the
+        // player's own black/white split so the label stays readable on any cover.
+        Text(
+            text = label,
+            color = if (selected) (if (com.music.spotui.ui.theme.AppAccent.luminance() > 0.45f) Color.Black else Color.White) else AppText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

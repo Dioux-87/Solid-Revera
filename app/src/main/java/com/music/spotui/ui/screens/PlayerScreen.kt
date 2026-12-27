@@ -225,6 +225,11 @@ fun PlayerScreen(navController: NavController) {
     val coverAccent = androidx.compose.runtime.remember(accentBase, expressiveLook) {
         if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else schemePrimary
     }
+    // The home surfaces (mini player, selected bottom tab, top pills) wear this same colour
+    // through the theme (see SpotuiTheme); without a cover colour the accent is withdrawn.
+    androidx.compose.runtime.SideEffect {
+        if (expressiveLook) Palette.publishCoverAccent(if (accentBase != null) coverAccent else null)
+    }
     // A real crossfade (see SongBlend): the cover and the backdrop go from the outgoing song to
     // this one with the fade's progress, the words and times switch once, half way.
     val blend = com.music.spotui.ui.components.rememberSongBlend()
@@ -1594,23 +1599,10 @@ private fun waveHash01(seed: Int, i: Int): Float {
 /**
  * A cover colour made into the Expressive player's accent (Echo tints its transport from the
  * artwork): same hue, lifted to a brightness that reads on the dark player, with a floor of
- * saturation so a muted cover still tints.
+ * saturation so a muted cover still tints. Shared with the home surfaces (mini player,
+ * selected bottom tab, top pills) so they wear the exact colour the player does.
  */
-private fun vividCoverAccent(c: Color): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.RGBToHSV((c.red * 255f).toInt(), (c.green * 255f).toInt(), (c.blue * 255f).toInt(), hsv)
-    // Really saturated: a muted swatch must still read as the cover's colour (a low floor
-    // barely tinted, so tracks looked unchanged).
-    if (hsv[1] > 0.08f) hsv[1] = hsv[1].coerceAtLeast(0.5f)
-    hsv[2] = hsv[2].coerceIn(0.58f, 0.88f)
-    val argb = android.graphics.Color.HSVToColor(0xFF000000.toInt(), hsv)
-    return Color(
-        red = ((argb shr 16) and 0xFF) / 255f,
-        green = ((argb shr 8) and 0xFF) / 255f,
-        blue = (argb and 0xFF) / 255f,
-        alpha = 1f,
-    )
-}
+private fun vividCoverAccent(c: Color): Color = Palette.vividAccent(c)
 
 @Composable
 fun PlayerFull(

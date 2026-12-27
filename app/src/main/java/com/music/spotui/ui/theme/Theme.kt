@@ -9,7 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import com.music.spotui.di.Palette
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -55,6 +57,9 @@ private fun spotifyColorScheme(accent: Color) = darkColorScheme(
     scrim = Color.Black,
 )
 
+/** The text/glyph colour on a cover accent: the same luminance split the player uses. */
+private fun onCoverAccent(c: Color): Color = if (c.luminance() > 0.45f) Color.Black else Color.White
+
 @Composable
 fun SpotuiTheme(
     content: @Composable () -> Unit
@@ -75,9 +80,29 @@ fun SpotuiTheme(
     val expressiveScheme = androidx.compose.runtime.remember(configuration, expressive) {
         if (expressive) buildExpressiveScheme(context) else null
     }
-    androidx.compose.runtime.SideEffect { expressiveScheme?.let(ExpressiveScheme::publish) }
+    // Expressive: the accents follow the playing cover — the same vivid colour the player
+    // paints with (Palette.coverAccentState, published by the mini player and the player),
+    // so the mini player, the selected bottom tab and the top pills change colour with the
+    // song exactly as the player's transport does. Without a cover colour the wallpaper
+    // scheme stands.
+    val coverAccent = Palette.coverAccentState.value
     // Dark only, like Spotify: a saved choice from the withdrawn light palette is ignored.
-    val visualScheme: ColorScheme = expressiveScheme ?: spotifyColorScheme(AppAccent)
+    val visualScheme: ColorScheme = when {
+        expressiveScheme != null && coverAccent != null && coverAccent.alpha > 0.9f -> expressiveScheme.copy(
+            primary = coverAccent,
+            onPrimary = onCoverAccent(coverAccent),
+            primaryContainer = coverAccent,
+            onPrimaryContainer = onCoverAccent(coverAccent),
+            secondaryContainer = coverAccent,
+            onSecondaryContainer = onCoverAccent(coverAccent),
+            tertiary = coverAccent,
+            onTertiary = onCoverAccent(coverAccent),
+            inversePrimary = coverAccent,
+        )
+        expressiveScheme != null -> expressiveScheme
+        else -> spotifyColorScheme(AppAccent)
+    }
+    androidx.compose.runtime.SideEffect { expressiveScheme?.let { ExpressiveScheme.publish(visualScheme) } }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

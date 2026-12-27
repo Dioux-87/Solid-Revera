@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -931,7 +932,7 @@ private fun TransitionsRow() {
     @Composable
     fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = Text(
         label,
-        color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+        color = if (selected) (if (com.music.spotui.ui.theme.AppAccent.luminance() > 0.45f) Color.Black else Color.White) else AppText, fontSize = 14.sp,
         modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
             .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
             .clickable(onClick = onClick)
@@ -1183,7 +1184,7 @@ private fun AccountProviderRows() {
                 val selected = pref.id == id
                 Text(
                     com.music.spotui.ui.components.accountProviderLabel(id),
-                    color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    color = if (selected) (if (com.music.spotui.ui.theme.AppAccent.luminance() > 0.45f) Color.Black else Color.White) else AppText, fontSize = 14.sp,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
                         .clickable {
@@ -1232,7 +1233,7 @@ private fun OrientationRow() {
                 val selected = pref.mode == value
                 Text(
                     stringResource(label),
-                    color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    color = if (selected) (if (com.music.spotui.ui.theme.AppAccent.luminance() > 0.45f) Color.Black else Color.White) else AppText, fontSize = 14.sp,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
                         .clickable { pref.set(ctx, value) }
@@ -1378,7 +1379,7 @@ internal fun StorageRows() {
                 val selected = storage.mediaCacheMb == mb
                 Text(
                     cacheSizeLabel(mb),
-                    color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    color = if (selected) (if (com.music.spotui.ui.theme.AppAccent.luminance() > 0.45f) Color.Black else Color.White) else AppText, fontSize = 14.sp,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
                         .clickable { storage.chooseMediaCacheMb(mb) }

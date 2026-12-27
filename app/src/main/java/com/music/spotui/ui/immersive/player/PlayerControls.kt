@@ -355,6 +355,15 @@ internal fun CurrentLyricLine(
             )
         }
     }
+    // Expressive in the system light theme the strip sits on the light page: dark lyric colours
+    // (the immersive player keeps white over its dark artwork).
+    val lyricLight = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE &&
+        !androidx.compose.foundation.isSystemInDarkTheme()
+    val lyricScheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val lyricFg = if (lyricLight) lyricScheme.onSurface else Color.White
+    val lyricFg92 = if (lyricLight) lyricScheme.onSurface else Color.White.copy(alpha = 0.92f)
+    val lyricPrev = if (lyricLight) lyricScheme.onSurfaceVariant.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.45f)
+    val lyricNext = if (lyricLight) lyricScheme.onSurfaceVariant.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.65f)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -405,7 +414,7 @@ internal fun CurrentLyricLine(
                         if (multiLineWindow) {
                             Text(
                                 text = item.prevText.orEmpty(),
-                                color = Color.White.copy(alpha = 0.45f),
+                                color = lyricPrev,
                                 style = lyricStyle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -421,12 +430,12 @@ internal fun CurrentLyricLine(
                                 overflow = TextOverflow.Ellipsis,
                                 feather = true,
                                 rise = false,
-                                color = Color.White,
+                                color = lyricFg,
                             )
                         } else {
                             Text(
                                 text = item.text,
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = lyricFg92,
                                 style = lyricStyle,
                                 maxLines = if (showNext) 1 else previewMaxLines,
                                 overflow = TextOverflow.Ellipsis,
@@ -435,7 +444,7 @@ internal fun CurrentLyricLine(
                         if (showNext) {
                             Text(
                                 text = item.nextText.orEmpty(),
-                                color = Color.White.copy(alpha = 0.65f),
+                                color = lyricNext,
                                 style = lyricStyle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

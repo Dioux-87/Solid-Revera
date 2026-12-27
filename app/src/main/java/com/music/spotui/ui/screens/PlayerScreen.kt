@@ -222,6 +222,12 @@ fun PlayerScreen(navController: NavController) {
     // Computed directly, not via Animatable: the animated colour arrived transparent here
     // (every accent-painted element vanished: seek wave, knob, badge, device glyph).
     val schemePrimary = MaterialTheme.colorScheme.primary
+    val pageScheme = MaterialTheme.colorScheme
+    // Expressive in the system light theme: the page goes light (scheme surfaces, dark text)
+    // instead of the cover-tinted dark gradient every other look keeps — light controls on
+    // the dark gradient read as a mismatch (reported).
+    val expressiveLight = expressiveLook && !androidx.compose.foundation.isSystemInDarkTheme()
+    val pageFgMuted = if (expressiveLight) pageScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
     val coverAccent = androidx.compose.runtime.remember(accentBase, expressiveLook) {
         if (expressiveLook && accentBase != null) vividCoverAccent(accentBase) else schemePrimary
     }
@@ -418,11 +424,15 @@ fun PlayerScreen(navController: NavController) {
                 // Official look: the cover's colour at the top, fading to near-black by the
                 // bottom (still faintly tinted halfway), so white text stays readable.
                 val top = blend?.let { androidx.compose.ui.graphics.lerp(outgoingBackdrop, backdropColor, it.progress()) } ?: backdropColor
+                // Expressive light: the tint lightened toward white over the light page colour,
+                // so the cover still tints the page without keeping it dark.
+                val base = if (expressiveLight) pageScheme.background else PLAYER_BASE
+                val topShown = if (expressiveLight) androidx.compose.ui.graphics.lerp(top, Color.White, 0.85f) else top
                 drawRect(Brush.verticalGradient(
-                    0f to top,
-                    0.55f to androidx.compose.ui.graphics.lerp(top, PLAYER_BASE, 0.40f),
-                    0.80f to androidx.compose.ui.graphics.lerp(top, PLAYER_BASE, 0.78f),
-                    1f to PLAYER_BASE,
+                    0f to topShown,
+                    0.55f to androidx.compose.ui.graphics.lerp(topShown, base, 0.40f),
+                    0.80f to androidx.compose.ui.graphics.lerp(topShown, base, 0.78f),
+                    1f to base,
                 ))
             }
     ) {
@@ -732,7 +742,7 @@ fun PlayerScreen(navController: NavController) {
                         }
                     },
                     // One tap per artist: each name opens that artist, not the choice.
-                    artistCredit = com.music.spotui.ui.components.rememberArtistCredit(displayedTrackId, outgoing?.artist ?: songSinger, Color.White.copy(alpha = 0.7f)) { a ->
+                    artistCredit = com.music.spotui.ui.components.rememberArtistCredit(displayedTrackId, outgoing?.artist ?: songSinger, pageFgMuted) { a ->
                         navController.navigate(com.music.spotui.ui.components.ArtistChooser.routeOf(a))
                     },
                 )
@@ -749,7 +759,7 @@ fun PlayerScreen(navController: NavController) {
                         .fillMaxWidth()
                         .then(
                             if (expressiveLook) Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp))
-                                .background(Color.White.copy(alpha = 0.07f)).padding(top = 4.dp, bottom = 8.dp)
+                                .background(if (expressiveLight) pageScheme.surfaceContainer.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.07f)).padding(top = 4.dp, bottom = 8.dp)
                             else Modifier,
                         ),
                 ) {
@@ -783,14 +793,14 @@ fun PlayerScreen(navController: NavController) {
                     }
                     Text(
                         text = playerViewModel.formatDuration(duration.coerceAtLeast(0)),
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = pageFgMuted,
                         fontSize = 13.sp,
                         lineHeight = 14.sp,
                     )
                 }
                 }
 
-                com.music.spotui.ui.components.PlaybackSpeedNote(Color.White.copy(alpha = 0.8f), com.music.spotui.ui.theme.AppAccent,
+                com.music.spotui.ui.components.PlaybackSpeedNote(if (expressiveLight) pageScheme.onSurfaceVariant else Color.White.copy(alpha = 0.8f), com.music.spotui.ui.theme.AppAccent,
                     Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
                 PlayerFull(
                     songPlayingState,
@@ -1078,6 +1088,10 @@ fun PlayerTopBar(
     // Expressive: the side buttons sit in faint tonal circles; the menu turns horizontal.
     val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val scheme = MaterialTheme.colorScheme
+    // Expressive glyphs/text wear the scheme (dark on the light theme's page); the other
+    // looks sit on the dark gradient and keep white.
+    val topFg = if (expressiveLook) scheme.onSurface else Color.White
+    val topFgMuted = if (expressiveLook) scheme.onSurfaceVariant else Color.White
     // Close and More answer in 48 dp squares around their glyphs (26 and 24 dp were hard to hit);
     // the paddings give back the difference, so the glyphs sit where they did (20 dp from the edges).
     Row(verticalAlignment = Alignment.CenterVertically,
@@ -1098,7 +1112,7 @@ fun PlayerTopBar(
             .size(26.dp),
             // Official chevron: wide and thin (the old drawable was a short, heavy one).
             imageVector = PlayerIcons.chevronDown,
-            tint = Color.White,
+            tint = topFg,
             contentDescription = stringResource(R.string.a11y_close_player))
 
         Column(
@@ -1114,7 +1128,7 @@ fun PlayerTopBar(
         ) {
             Text(
                 text = line1,
-                color = Color.White,
+                color = topFgMuted,
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
                 maxLines = 1,
@@ -1122,7 +1136,7 @@ fun PlayerTopBar(
             )
             if (line2.isNotBlank()) Text(
                 text = line2,
-                color = Color.White,
+                color = topFg,
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -1133,7 +1147,7 @@ fun PlayerTopBar(
         }
         Icon(
             imageVector = if (expressiveLook) Icons.Filled.MoreHoriz else Icons.Default.MoreVert,
-            tint = Color.White,
+            tint = topFg,
             modifier = Modifier
                 .size(com.music.spotui.ui.components.MinTouch)
                 .then(if (expressiveLook) Modifier.background(if (accent != null && accent.alpha > 0.9f) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, accent, 0.28f).copy(alpha = 0.8f) else scheme.surfaceContainerHigh.copy(alpha = 0.75f), CircleShape) else Modifier)
@@ -1300,6 +1314,10 @@ fun PlayerInfo(
     // under the artist (Echo's player), replacing the bare glyph and the text line.
     val expressiveLook = com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE
     val scheme = MaterialTheme.colorScheme
+    // Expressive text wears the scheme (dark on the light theme's page); the other looks
+    // sit on the dark gradient and keep white.
+    val infoFg = if (expressiveLook) scheme.onSurface else Color.White
+    val infoFgMuted = if (expressiveLook) scheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
     // The + answers in a 48 dp square around its 28 dp glyph: the end paddings give back the 10 dp.
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1329,7 +1347,7 @@ fun PlayerInfo(
                     // inside the tap target, which scrolling leaves as it was.
                     .titleMarquee(iterations = 3),
                 text = if (adPlaying) stringResource(R.string.ad_playing) else songTitle,
-                color = Color.White,
+                color = infoFg,
                 fontSize = 22.sp,
                 lineHeight = 26.sp,
                 fontWeight = FontWeight.Bold,
@@ -1350,7 +1368,7 @@ fun PlayerInfo(
                 val scrolls = com.music.spotui.ui.components.rememberArtistLineScrolls(songSinger)
                 Text(
                     text = artistCredit?.takeIf { !scrolls.value } ?: androidx.compose.ui.text.AnnotatedString(songSinger),
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = infoFgMuted,
                     fontSize = 16.sp,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -1464,7 +1482,10 @@ private fun ElapsedLabel(playing: Boolean, override: Long?, position: () -> Long
     }
     // Seek while paused: pick the new position up as soon as it changes.
     LaunchedEffect(override, position) { if (override == null) now = position() }
-    Text(text = format(override ?: now), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 14.sp)
+    val timeColor = if (com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.EXPRESSIVE &&
+        !androidx.compose.foundation.isSystemInDarkTheme()
+    ) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
+    Text(text = format(override ?: now), color = timeColor, fontSize = 13.sp, lineHeight = 14.sp)
 }
 
 /** Thin Spotify-style seek bar: 2dp track, small white thumb, drag to scrub. */
@@ -2050,7 +2071,7 @@ fun AddButton(song: () -> SongsModel, liked: Boolean, size: androidx.compose.ui.
         Icon(
             Icons.Outlined.AddCircleOutline,
             contentDescription = stringResource(R.string.smart_shuffle_add),
-            tint = Color.White,
+            tint = if (heart) MaterialTheme.colorScheme.onSurface else Color.White,
             modifier = Modifier.size(maxOf(size, touch)).clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
             ) { SmartShuffle.keep(context, current) }.wrapContentSize().size(size).clip(CircleShape),

@@ -1741,13 +1741,13 @@ fun PlayerFull(
                     }
                 }
                 .clip(CircleShape)
-                .background(com.music.spotui.ui.theme.playerPlayFill())
+                .background(if (expressiveLook && accent != null && accent.alpha > 0.9f) accent else com.music.spotui.ui.theme.playerPlayFill())
             ,
             contentAlignment = Alignment.Center
         ) {
             com.music.spotui.ui.components.PlayPauseIcon(
                 modifier = Modifier.size(36.dp),
-                tint = com.music.spotui.ui.theme.playerPlayTint(),
+                tint = if (expressiveLook && accent != null && accent.alpha > 0.9f) (if (accent.luminance() > 0.45f) Color.Black else Color.White) else com.music.spotui.ui.theme.playerPlayTint(),
                 playing = songPlayingState,
                 contentDescription = stringResource(if (songPlayingState) R.string.notif_action_pause else R.string.notif_action_play))
         }
@@ -1845,7 +1845,7 @@ fun PlayerConnectRow(
             Column(modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp)) {
                 Text(
                     text = com.music.spotui.ui.components.activeDeviceLabel(),
-                    color = com.music.spotui.ui.theme.AppAccent,
+                    color = if (expressiveLook) accent?.takeIf { it.alpha > 0.9f } ?: com.music.spotui.ui.theme.AppAccent else com.music.spotui.ui.theme.AppAccent,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
